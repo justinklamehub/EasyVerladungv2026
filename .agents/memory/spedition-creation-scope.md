@@ -27,11 +27,11 @@ Bestehende Verladungen sollen sich per Mehrfachauswahl einer anderen Spedition z
 
 **How to apply:** Keine neue Anlage auslösen; vorhandene Bearbeitungsrechte und die Beschränkung von Speditionswechseln auf interne Bearbeitung beibehalten.
 
-Speditionen dürfen vor einer COMET-Bearbeitung weiterhin alle bisherigen Speditionsfelder am LKW ändern. Sobald COMET mit dem LKW etwas gemacht hat (z. B. Deckblatt gedruckt), dürfen sie nur ETA-Uhrzeit, Beschreibung/Bezeichnung, Kennzeichen und Subspedition ändern.
+Speditionen dürfen vor einer COMET-Bearbeitung weiterhin alle bisherigen Speditionsfelder am LKW ändern. Sobald COMET mit dem LKW etwas gemacht hat (z. B. Deckblatt gedruckt), dürfen sie nur Beschreibung/Bezeichnung, Kennzeichen und Subspedition ändern. ETA-Datum und ETA-Uhrzeit sind danach für Speditionen gesperrt; COMET darf beide weiterhin korrigieren.
 
-**Why:** Der Nutzer hat die bisherige pauschale Einschränkung korrigiert und die zwei vom Bearbeitungsstand abhängigen Fälle ausdrücklich vorgegeben.
+**Why:** Der Nutzer hat die zwei vom Bearbeitungsstand abhängigen Fälle ausdrücklich vorgegeben und anschließend die bisherige ETA-Uhrzeit-Ausnahme aufgehoben. Auf Rückfrage wurde „Nur für Speditionen sperren“ bestätigt.
 
-**How to apply:** Bearbeitungsrecht und eigene bzw. zur Bearbeitung freigegebene Spedition bleiben erforderlich; Lesefreigaben reichen nicht. Interne COMET-Felder bleiben intern. Nach COMET-Bearbeitung Datum und übrige Felder auch serverseitig schützen, einschließlich alternativer Verschiebewege. Die vier verbleibenden Felder sind trotz Sperre, Druck oder Ankunft bearbeitbar.
+**How to apply:** Bearbeitungsrecht und eigene bzw. zur Bearbeitung freigegebene Spedition bleiben erforderlich; Lesefreigaben reichen nicht. Interne COMET-Felder bleiben intern. Nach COMET-Bearbeitung Datum und Uhrzeit auch serverseitig schützen, einschließlich alternativer Verschiebewege und gleichzeitiger COMET-Änderungen. Die drei verbleibenden Felder sind trotz Sperre, Druck oder Ankunft bearbeitbar.
 
 Speditionen dürfen einen LKW stornieren, solange COMET ihn nicht bearbeitet und kein Deckblatt gedruckt hat.
 

@@ -264,7 +264,7 @@ test("carrier selection and truck type restrictions are enforced over HTTP", asy
     assert.equal(updated.length, count);
     concurrentConflict = false;
   });
-  await t.test("carrier can change time, description, plate and subcarrier after any COMET activity", async () => {
+  await t.test("carrier can edit description, plate and subcarrier but not ETA after any COMET activity", async () => {
     for (const state of [
       { cometBearbeitet: true, gesperrtFuerSpedition: false, wareStatus: "nicht bereit", ataDate: null },
       { gesperrtFuerSpedition: true, wareStatus: "nicht bereit", ataDate: null },
@@ -276,22 +276,24 @@ test("carrier selection and truck type restrictions are enforced over HTTP", asy
     ]) {
       Object.assign(existing, { cometBearbeitet: false, gesperrtFuerSpedition: false, wareStatus: "nicht bereit", ataDate: null, ataTime: null, tor: null, status: "Angemeldet" });
       Object.assign(existing, state);
-      const body = { etaTime: "15:45", kennzeichen: "NEU-123", subSpedition: "Neu", bezeichnung: "Neue Beschreibung" };
+      const body = { kennzeichen: "NEU-123", subSpedition: "Neu", bezeichnung: "Neue Beschreibung" };
       const response = await request("/shipments/71", body, undefined, "PATCH");
       assert.equal(response.status, 200);
       const result = await response.json() as any;
       assert.equal(result.etaDate, existing.etaDate);
+      assert.equal(result.etaTime, existing.etaTime);
       for (const [field, value] of Object.entries(body)) assert.equal(result[field], value);
       assert.equal(result.gesperrtFuerSpedition, existing.gesperrtFuerSpedition);
       assert.equal(result.wareStatus, existing.wareStatus);
       assert.equal(result.ataDate, existing.ataDate);
       assert.equal(result.lkwArt, "Historisch");
       assert.deepEqual(Object.keys(updated.at(-1)!).sort(),
-        ["etaTime", "kennzeichen", "subSpedition", "bezeichnung", "updatedAt", "updatedBy"].sort());
+        ["kennzeichen", "subSpedition", "bezeichnung", "updatedAt", "updatedBy"].sort());
       const count = updated.length;
-      for (const [field, value] of Object.entries({ etaDate: "2027-01-01", relation: "Nein", lkwArt: "Anlieferung", bemerkungen: "Nein", telefon: "123", wareStatus: "vorbereitet" })) {
+      for (const [field, value] of Object.entries({ etaDate: "2027-01-01", etaTime: "15:45", relation: "Nein", lkwArt: "Anlieferung", bemerkungen: "Nein", telefon: "123", wareStatus: "vorbereitet" })) {
         assert.equal((await request("/shipments/71", { kennzeichen: "NICHT SPEICHERN", [field]: value }, undefined, "PATCH")).status, 403, field);
       }
+      assert.equal((await request("/shipments/71", { etaTime: null }, undefined, "PATCH")).status, 403, "clearing time is also forbidden");
       assert.equal((await request("/shipments/71/reschedule", { newDate: "2027-01-01" }, undefined, "PATCH")).status, 403);
       assert.equal(updated.length, count);
     }
@@ -327,6 +329,7 @@ test("carrier selection and truck type restrictions are enforced over HTTP", asy
     assert.equal(updated.length, count);
   });
   await t.test("transport fields support clearing and reject malformed values", async () => {
+    Object.assign(existing, { cometBearbeitet: false, gesperrtFuerSpedition: false, wareStatus: "nicht bereit", ataDate: null, ataTime: null, tor: null, status: "Angemeldet" });
     assert.equal((await request("/shipments/71", { kennzeichen: null, etaTime: null, subSpedition: null, bezeichnung: null }, undefined, "PATCH")).status, 200);
     assert.equal(updated.at(-1)!.subSpedition, null);
     assert.equal(updated.at(-1)!.bezeichnung, null);
@@ -337,10 +340,12 @@ test("carrier selection and truck type restrictions are enforced over HTTP", asy
     assert.equal(updated.length, count);
   });
   await t.test("internal editors retain full field access", async () => {
-    const response = await request("/shipments/71", { etaDate: "2027-01-01", lkwArt: "Anlieferung", bemerkungen: "COMET" }, "comet_admin", "PATCH");
+    existing.cometBearbeitet = true;
+    const response = await request("/shipments/71", { etaDate: "2027-01-01", etaTime: "15:45", lkwArt: "Anlieferung", bemerkungen: "COMET" }, "comet_admin", "PATCH");
     assert.equal(response.status, 200);
     const result = await response.json() as any;
     assert.equal(result.etaDate, "2027-01-01");
+    assert.equal(result.etaTime, "15:45");
     assert.equal(result.cometBearbeitet, true);
   });
   await t.test("carrier cannot change the date through the weekly reschedule action either", async () => {
@@ -367,6 +372,7 @@ test("carrier selection and truck type restrictions are enforced over HTTP", asy
     try {
       for (const [path, body] of [
         ["/shipments/71", { etaDate: "2027-01-01", kennzeichen: "Keine Teiländerung" }],
+        ["/shipments/71", { etaTime: "15:45", kennzeichen: "Keine Teiländerung" }],
         ["/shipments/71/reschedule", { newDate: "2027-01-01" }],
       ] as const) {
         const count = updated.length;

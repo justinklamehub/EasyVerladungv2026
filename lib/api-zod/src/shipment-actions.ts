@@ -1,14 +1,14 @@
 import { UpdateShipmentBody } from "./generated/api";
 
-export const SPEDITION_EDITABLE_SHIPMENT_FIELDS = ["kennzeichen", "etaTime", "subSpedition", "bezeichnung"] as const;
+export const SPEDITION_EDITABLE_SHIPMENT_FIELDS = ["kennzeichen", "subSpedition", "bezeichnung"] as const;
 export const SPEDITION_UNPROCESSED_SHIPMENT_FIELDS = [
-  ...SPEDITION_EDITABLE_SHIPMENT_FIELDS, "etaDate", "relation", "lkwArt", "bemerkungen", "telefon", "wareStatus",
+  ...SPEDITION_EDITABLE_SHIPMENT_FIELDS, "etaDate", "etaTime", "relation", "lkwArt", "bemerkungen", "telefon", "wareStatus",
 ] as const;
 const validEtaTime = (body: { etaTime?: string | null }) =>
   body.etaTime == null || body.etaTime === "" || /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(body.etaTime);
 export const SpeditionShipmentEditBody = UpdateShipmentBody.pick({
-  kennzeichen: true, etaTime: true, subSpedition: true, bezeichnung: true,
-}).strict().refine(validEtaTime, { message: "Ungültige ETA-Uhrzeit" });
+  kennzeichen: true, subSpedition: true, bezeichnung: true,
+}).strict();
 export const SpeditionUnprocessedShipmentEditBody = UpdateShipmentBody.pick({
   kennzeichen: true, etaTime: true, subSpedition: true, bezeichnung: true,
   etaDate: true, relation: true, lkwArt: true, bemerkungen: true, telefon: true, wareStatus: true,

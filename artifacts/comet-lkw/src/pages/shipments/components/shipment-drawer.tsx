@@ -510,10 +510,10 @@ export function ShipmentDrawer({ shipmentId, open, onOpenChange }: ShipmentDrawe
       if (!canEdit) return;
       const parsed = (limitedSpeditionEdit ? SpeditionShipmentEditBody : SpeditionUnprocessedShipmentEditBody).safeParse({
         kennzeichen: form.kennzeichen.trim() || null,
-        etaTime: form.etaTime || null,
         subSpedition: form.subSpedition.trim() || null,
         bezeichnung: form.bezeichnung.trim() || null,
         ...(!limitedSpeditionEdit ? {
+          etaTime: form.etaTime || null,
           etaDate: form.etaDate || null,
           relation: form.relation.trim() || null,
           ...(form.lkwArt !== shipment?.lkwArt ? { lkwArt: form.lkwArt || null } : {}),
@@ -663,7 +663,7 @@ export function ShipmentDrawer({ shipmentId, open, onOpenChange }: ShipmentDrawe
           {limitedSpeditionEdit && (
             <div className="flex items-center gap-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 mt-1">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              COMET hat diese Verladung bereits bearbeitet. Mit Bearbeitungsrecht können weiterhin ETA-Uhrzeit, Bezeichnung, Kennzeichen und Subspedition geändert werden. Das Datum und die übrigen Felder bleiben unverändert.
+              COMET hat diese Verladung bereits bearbeitet. Mit Bearbeitungsrecht können weiterhin Bezeichnung, Kennzeichen und Subspedition geändert werden. ETA-Datum, ETA-Uhrzeit und die übrigen Felder sind gesperrt.
             </div>
           )}
           {otherEditors.length > 0 && (
@@ -810,7 +810,7 @@ export function ShipmentDrawer({ shipmentId, open, onOpenChange }: ShipmentDrawe
                     type="time"
                     value={form.etaTime}
                     onChange={e => { setForm(f => ({ ...f, etaTime: e.target.value })); if (e.target.value) setFormErrors(prev => { if (!prev.has("etaTime")) return prev; const next = new Set(prev); next.delete("etaTime"); return next; }); }}
-                    disabled={!canEdit}
+                    disabled={!canEditDetails}
                     className={cn(formErrors.has("etaTime") && "border-red-400 ring-1 ring-red-400")}
                   />
                 </div>

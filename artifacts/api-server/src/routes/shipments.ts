@@ -579,7 +579,7 @@ async function updateShipment(req: Request, res: Response, action: "edit" | "pri
       const editableFields = limitedEdit ? SPEDITION_EDITABLE_SHIPMENT_FIELDS : SPEDITION_UNPROCESSED_SHIPMENT_FIELDS;
       if (Object.keys(req.body).some(key => !(editableFields as readonly string[]).includes(key))) {
         return res.status(403).json({ error: limitedEdit
-          ? "Nach COMET-Bearbeitung dürfen Speditionen nur ETA-Uhrzeit, Bezeichnung, Kennzeichen und Subspedition ändern."
+          ? "Nach COMET-Bearbeitung dürfen Speditionen nur Bezeichnung, Kennzeichen und Subspedition ändern. ETA-Datum und ETA-Uhrzeit sind gesperrt."
           : "Diese Felder dürfen nur von COMET geändert werden." });
       }
       const parsed = (limitedEdit ? SpeditionShipmentEditBody : SpeditionUnprocessedShipmentEditBody).safeParse(req.body);
