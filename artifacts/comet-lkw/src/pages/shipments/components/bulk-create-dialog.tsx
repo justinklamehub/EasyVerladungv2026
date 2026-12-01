@@ -13,8 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Loader2, Plus, Trash2, AlertCircle, Upload, Download, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const LKW_ART_OPTIONS = ["Container", "Anlieferung", "Abholung", "Retoure", "Sattelzug", "Wechselbrücke", "Sonstige", "Korrektur"];
 import { useLkwArten, selectableLkwArten } from "@/hooks/use-lkw-arten";
+import { parseCsv, type ParsedRow } from "./bulk-csv";
 const TOR_OPTIONS = [...Array.from({ length: 18 }, (_, i) => `Tor ${i + 1}`), "Tor A", "Tor B", "Tor C"];
 const STATUS_OPTIONS = ["Angemeldet", "Angekommen", "in Verladung", "Verladen"];
 
@@ -59,101 +59,6 @@ interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   initialRows?: Partial<RowData>[];
-}
-
-// ── CSV helpers ───────────────────────────────────────────────────────────────
-
-function normalizeLkwArt(raw: string): string {
-  const lower = raw.toLowerCase().trim();
-  for (const opt of LKW_ART_OPTIONS) {
-    if (opt.toLowerCase() === lower) return opt;
-  }
-  return raw.trim();
-}
-
-function normalizeStatus(raw: string): string {
-  const lower = raw.toLowerCase().trim();
-  for (const opt of STATUS_OPTIONS) {
-    if (opt.toLowerCase() === lower) return opt;
-  }
-  return "";
-}
-
-// Parsed CSV rows may carry a temporary spedition name before ID resolution
-type ParsedRow = Partial<RowData> & { _speditionName?: string };
-
-function normalizeTor(raw: string): string {
-  const lower = raw.toLowerCase().trim().replace(/\s+/g, " ");
-  for (const opt of TOR_OPTIONS) {
-    if (opt.toLowerCase() === lower) return opt;
-  }
-  const m = raw.match(/\d+/);
-  if (m) return `Tor ${m[0]}`;
-  return raw.trim();
-}
-
-function parseDate(raw: string): string {
-  const trimmed = raw.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
-  const m = trimmed.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
-  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  return "";
-}
-
-function parseCsv(text: string, isCometUser: boolean): ParsedRow[] {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return [];
-
-  const sep = lines[0].includes(";") ? ";" : ",";
-  const headers = lines[0].split(sep).map((h) => h.trim().replace(/^\uFEFF/, "").toLowerCase());
-
-  const idx = (keywords: string[]): number => {
-    for (const kw of keywords) {
-      const i = headers.findIndex((h) => h.includes(kw));
-      if (i >= 0) return i;
-    }
-    return -1;
-  };
-
-  const colKennzeichen  = idx(["kennzeichen", "license", "kfz"]);
-  const colBezeichnung  = idx(["bezeichnung", "title", "name", "description"]);
-  const colLkwArt       = idx(["lkw-art", "lkwart", "art", "type", "fahrzeug"]);
-  const colEtaDate      = idx(["datum", "date", "eta dat"]);
-  const colEtaTime      = idx(["zeit", "time", "eta z"]);
-  const colTor          = isCometUser ? idx(["tor", "gate", "dock"]) : -1;
-  const colStatus       = idx(["status"]);
-  const colSpedition    = isCometUser ? idx(["spedition"]) : -1;
-  const colSubSpedition = isCometUser ? idx(["sub-spedition", "subspedition", "sub_spedition"]) : -1;
-  const colRelation     = idx(["relation", "route", "strecke"]);
-  const colTelefon      = idx(["telefon", "phone", "tel"]);
-  const colBemerkungen  = idx(["bemerkung", "remark", "notiz", "note", "comment"]);
-
-  const rows: ParsedRow[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    const cells = lines[i].split(sep);
-    const get = (col: number) => (col >= 0 ? (cells[col] ?? "").trim() : "");
-
-    const kz = get(colKennzeichen);
-    if (!kz) continue;
-
-    const speditionName = isCometUser ? get(colSpedition) : "";
-
-    rows.push({
-      kennzeichen:  kz,
-      bezeichnung:  get(colBezeichnung),
-      lkwArt:       normalizeLkwArt(get(colLkwArt)),
-      etaDate:      parseDate(get(colEtaDate)),
-      etaTime:      get(colEtaTime),
-      tor:          isCometUser ? normalizeTor(get(colTor)) : "",
-      status:       normalizeStatus(get(colStatus)) || "Angemeldet",
-      subSpedition: isCometUser ? get(colSubSpedition) : "",
-      relation:     get(colRelation),
-      telefon:      get(colTelefon),
-      bemerkungen:  get(colBemerkungen),
-      ...(speditionName ? { _speditionName: speditionName } : {}),
-    });
-  }
-  return rows;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
