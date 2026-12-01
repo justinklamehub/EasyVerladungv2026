@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { AdvanceShipmentStatusBody } from "@workspace/api-zod";
 import { nextShipmentStatus, isInternalShipmentActionRole, SHIPMENT_PRINT_PERMISSION, SHIPMENT_ADVANCE_PERMISSION } from "@workspace/api-zod/shipment-actions";
-import { SPEDITION_EDITABLE_SHIPMENT_FIELDS, SPEDITION_UNPROCESSED_SHIPMENT_FIELDS, SpeditionShipmentEditBody, SpeditionUnprocessedShipmentEditBody, hasCometShipmentActivity, canSpeditionCancelShipment } from "@workspace/api-zod/shipment-actions";
+import { SPEDITION_EDITABLE_SHIPMENT_FIELDS, SPEDITION_UNPROCESSED_SHIPMENT_FIELDS, SpeditionShipmentEditBody, SpeditionUnprocessedShipmentEditBody, hasCometShipmentActivity, canSpeditionCancelShipment, canSpeditionEditEtaTime } from "@workspace/api-zod/shipment-actions";
 import { db, pool } from "@workspace/db";
 import {
   shipmentsTable,
@@ -569,6 +569,9 @@ async function updateShipment(req: Request, res: Response, action: "edit" | "pri
         return res.status(400).json({ error: "Ungültige Verladungsänderung" });
       }
       const limitedEdit = hasCometShipmentActivity(existing);
+      if (Object.prototype.hasOwnProperty.call(req.body, "etaTime") && !canSpeditionEditEtaTime(existing)) {
+        return res.status(403).json({ error: "Die ETA-Uhrzeit darf nur bei einem für die Spedition freigegebenen LKW geändert werden." });
+      }
       carrierCancellation = Object.keys(req.body).length === 1 && req.body.status === "Storniert";
       if (carrierCancellation && !canSpeditionCancelShipment(existing)) {
         return res.status(403).json({ error: "Stornieren ist nach COMET-Bearbeitung oder Deckblattdruck nicht mehr möglich." });
@@ -576,10 +579,12 @@ async function updateShipment(req: Request, res: Response, action: "edit" | "pri
       if (carrierCancellation) {
         speditionUpdates = { status: "Storniert" };
       } else {
-      const editableFields = limitedEdit ? SPEDITION_EDITABLE_SHIPMENT_FIELDS : SPEDITION_UNPROCESSED_SHIPMENT_FIELDS;
+      const editableFields = limitedEdit
+        ? [...SPEDITION_EDITABLE_SHIPMENT_FIELDS, ...(canSpeditionEditEtaTime(existing) ? ["etaTime"] : [])]
+        : SPEDITION_UNPROCESSED_SHIPMENT_FIELDS;
       if (Object.keys(req.body).some(key => !(editableFields as readonly string[]).includes(key))) {
         return res.status(403).json({ error: limitedEdit
-          ? "Nach COMET-Bearbeitung dürfen Speditionen nur Bezeichnung, Kennzeichen und Subspedition ändern. ETA-Datum und ETA-Uhrzeit sind gesperrt."
+          ? "Nach COMET-Bearbeitung dürfen Speditionen nur Bezeichnung, Kennzeichen und Subspedition ändern. Die ETA-Uhrzeit ist nur bei freigegebenem LKW änderbar; das ETA-Datum bleibt gesperrt."
           : "Diese Felder dürfen nur von COMET geändert werden." });
       }
       const parsed = (limitedEdit ? SpeditionShipmentEditBody : SpeditionUnprocessedShipmentEditBody).safeParse(req.body);

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { SpeditionShipmentEditBody, SpeditionUnprocessedShipmentEditBody, hasCometShipmentActivity, canSpeditionCancelShipment } from "@workspace/api-zod/shipment-actions";
+import { SpeditionShipmentEditBody, SpeditionUnprocessedShipmentEditBody, hasCometShipmentActivity, canSpeditionCancelShipment, canSpeditionEditEtaTime } from "@workspace/api-zod/shipment-actions";
 import { needsSpeditionConfirmation, SpeditionCreateConfirmation, summarizeCreationSpeditionen } from "./spedition-create-confirmation";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -312,6 +312,7 @@ export function ShipmentDrawer({ shipmentId, open, onOpenChange }: ShipmentDrawe
   );
   const canEdit = canEditPerm && hasWriteAccess;
   const canEditDetails = canEdit && !limitedSpeditionEdit;
+  const canEditEtaTime = canEdit && (!externalShipmentEdit || canSpeditionEditEtaTime(shipment));
   const canCancel = externalShipmentEdit && canEdit && canSpeditionCancelShipment(shipment);
   const [confirmCancellation, setConfirmCancellation] = useState(false);
   useEffect(() => { setConfirmCancellation(false); }, [shipmentId, open]);
@@ -512,8 +513,8 @@ export function ShipmentDrawer({ shipmentId, open, onOpenChange }: ShipmentDrawe
         kennzeichen: form.kennzeichen.trim() || null,
         subSpedition: form.subSpedition.trim() || null,
         bezeichnung: form.bezeichnung.trim() || null,
+        ...(canEditEtaTime ? { etaTime: form.etaTime || null } : {}),
         ...(!limitedSpeditionEdit ? {
-          etaTime: form.etaTime || null,
           etaDate: form.etaDate || null,
           relation: form.relation.trim() || null,
           ...(form.lkwArt !== shipment?.lkwArt ? { lkwArt: form.lkwArt || null } : {}),
@@ -663,7 +664,7 @@ export function ShipmentDrawer({ shipmentId, open, onOpenChange }: ShipmentDrawe
           {limitedSpeditionEdit && (
             <div className="flex items-center gap-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 mt-1">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              COMET hat diese Verladung bereits bearbeitet. Mit Bearbeitungsrecht können weiterhin Bezeichnung, Kennzeichen und Subspedition geändert werden. ETA-Datum, ETA-Uhrzeit und die übrigen Felder sind gesperrt.
+              COMET hat diese Verladung bereits bearbeitet. Mit Bearbeitungsrecht können weiterhin Bezeichnung, Kennzeichen und Subspedition geändert werden. Die ETA-Uhrzeit kann nur bei freigegebenem LKW geändert werden. Das ETA-Datum und die übrigen Felder bleiben gesperrt.
             </div>
           )}
           {otherEditors.length > 0 && (
@@ -810,7 +811,7 @@ export function ShipmentDrawer({ shipmentId, open, onOpenChange }: ShipmentDrawe
                     type="time"
                     value={form.etaTime}
                     onChange={e => { setForm(f => ({ ...f, etaTime: e.target.value })); if (e.target.value) setFormErrors(prev => { if (!prev.has("etaTime")) return prev; const next = new Set(prev); next.delete("etaTime"); return next; }); }}
-                    disabled={!canEditDetails}
+                    disabled={!canEditEtaTime}
                     className={cn(formErrors.has("etaTime") && "border-red-400 ring-1 ring-red-400")}
                   />
                 </div>

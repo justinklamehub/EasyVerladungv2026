@@ -7,8 +7,12 @@ export const SPEDITION_UNPROCESSED_SHIPMENT_FIELDS = [
 const validEtaTime = (body: { etaTime?: string | null }) =>
   body.etaTime == null || body.etaTime === "" || /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(body.etaTime);
 export const SpeditionShipmentEditBody = UpdateShipmentBody.pick({
-  kennzeichen: true, subSpedition: true, bezeichnung: true,
-}).strict();
+  kennzeichen: true, etaTime: true, subSpedition: true, bezeichnung: true,
+}).strict().refine(validEtaTime, { message: "Ungültige ETA-Uhrzeit" });
+/** The existing LKW Freigeben/Sperren action controls carrier time corrections. */
+export function canSpeditionEditEtaTime(shipment: { gesperrtFuerSpedition?: boolean } | null | undefined): boolean {
+  return shipment?.gesperrtFuerSpedition === false;
+}
 export const SpeditionUnprocessedShipmentEditBody = UpdateShipmentBody.pick({
   kennzeichen: true, etaTime: true, subSpedition: true, bezeichnung: true,
   etaDate: true, relation: true, lkwArt: true, bemerkungen: true, telefon: true, wareStatus: true,
