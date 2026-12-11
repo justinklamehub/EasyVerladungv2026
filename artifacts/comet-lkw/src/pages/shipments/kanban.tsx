@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useShipmentRefreshOptions } from "./use-shipment-refresh";
+import { shouldIncludeOpenCarryover } from "./date-filter";
+import { resolveWorkViewDates } from "@workspace/api-zod/shipment-work-views";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useListShipments, useListSpeditionen, useUpdateShipment, getListShipmentsQueryKey } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
@@ -337,7 +339,7 @@ export default function KanbanPage() {
   const role = user?.role ?? "";
   const isCometUser = ["comet_admin", "comet_leitstand", "comet_lager"].includes(role);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = resolveWorkViewDates({ mode: "today" }).from;
   const [search, setSearch] = useState("");
   const [filterLkwArt, setFilterLkwArt] = useState("__all__");
   const [filterTor, setFilterTor] = useState("__all__");
@@ -352,6 +354,8 @@ export default function KanbanPage() {
 
   const { data: speditionen } = useListSpeditionen();
 
+  const includeCarryover = shouldIncludeOpenCarryover({ from: filterDateFrom, to: filterDateTo }, today);
+
   const queryParams = {
     search: search.length > 2 ? search : undefined,
     lkwArt: filterLkwArt !== "__all__" ? filterLkwArt : undefined,
@@ -359,6 +363,7 @@ export default function KanbanPage() {
     speditionId: filterSpeditionId !== "__all__" ? Number(filterSpeditionId) : undefined,
     dateFrom: filterDateFrom || undefined,
     dateTo: filterDateTo || undefined,
+    includeCarryover: includeCarryover || undefined,
   };
 
   const shipmentRefreshOptions = useShipmentRefreshOptions();

@@ -105,7 +105,7 @@ router.get("/shipments", requireAuth, async (req, res) => {
   try {
     const role = req.session.role!;
     const sessionSpeditionId = req.session.speditionId;
-    const { dateFrom, dateTo, speditionId, status, lkwArt, relation, kennzeichen, tor, search, activeOnly } =
+    const { dateFrom, dateTo, speditionId, status, lkwArt, relation, kennzeichen, tor, search, activeOnly, includeCarryover } =
       req.query as Record<string, string>;
 
     let rows = await db.select().from(shipmentsTable);
@@ -116,8 +116,20 @@ router.get("/shipments", requireAuth, async (req, res) => {
       rows = rows.filter((s) => s.speditionId !== null && readIds.includes(s.speditionId));
     }
 
-    if (dateFrom) rows = rows.filter((s) => (s.etaDate && s.etaDate >= dateFrom) || (s.ataDate && s.ataDate >= dateFrom));
-    if (dateTo) rows = rows.filter((s) => (s.etaDate && s.etaDate <= dateTo) || (s.ataDate && s.ataDate <= dateTo));
+    const wantCarryover = includeCarryover === "true" || includeCarryover === "1";
+    if (dateFrom || dateTo) {
+      rows = rows.filter((s) => {
+        const matchesFrom = !dateFrom || Boolean((s.etaDate && s.etaDate >= dateFrom) || (s.ataDate && s.ataDate >= dateFrom));
+        const matchesTo = !dateTo || Boolean((s.etaDate && s.etaDate <= dateTo) || (s.ataDate && s.ataDate <= dateTo));
+        if (matchesFrom && matchesTo) return true;
+        if (!wantCarryover || !dateFrom) return false;
+        if (s.status === "Abgefertigt" || s.status === "Storniert") return false;
+        const hasEarlierDate = Boolean((s.etaDate && s.etaDate < dateFrom) || (s.ataDate && s.ataDate < dateFrom));
+        if (!hasEarlierDate) return false;
+        if (dateTo && ((s.etaDate && s.etaDate > dateTo) || (s.ataDate && s.ataDate > dateTo))) return false;
+        return true;
+      });
+    }
     if (speditionId) rows = rows.filter((s) => s.speditionId === Number(speditionId));
     if (status) rows = rows.filter((s) => s.status === status);
     if (lkwArt) rows = rows.filter((s) => s.lkwArt === lkwArt);

@@ -144,6 +144,33 @@ test("carrier selection and truck type restrictions are enforced over HTTP", asy
     listRows = [existing];
   });
 
+  await t.test("includeCarryover returns open previous-day shipments alongside the selected day", async () => {
+    listRows = [
+      { ...existing, id: 81, etaDate: "2026-11-07", status: "Angemeldet" },
+      { ...existing, id: 82, etaDate: "2026-11-08", ataDate: "2026-11-08", status: "in Verladung" },
+      { ...existing, id: 83, etaDate: "2026-11-08", status: "Verladen" },
+      { ...existing, id: 84, etaDate: "2026-11-08", status: "Abgefertigt" },
+      { ...existing, id: 85, etaDate: "2026-11-08", status: "Storniert" },
+      { ...existing, id: 86, etaDate: "2026-11-09", status: "Angemeldet" },
+      { ...existing, id: 87, etaDate: "2026-11-09", status: "Abgefertigt" },
+      { ...existing, id: 88, etaDate: "2026-11-10", status: "Angemeldet" },
+      { ...existing, id: 89, etaDate: "2026-11-07", status: "Angemeldet", speditionId: 999 },
+    ];
+    const withCarryover = await request("/shipments?dateFrom=2026-11-09&dateTo=2026-11-09&includeCarryover=true");
+    assert.equal(withCarryover.status, 200);
+    assert.deepEqual(
+      new Set((await withCarryover.json() as any[]).map(row => row.id)),
+      new Set([81, 82, 83, 86, 87]),
+    );
+    const strict = await request("/shipments?dateFrom=2026-11-09&dateTo=2026-11-09");
+    assert.equal(strict.status, 200);
+    assert.deepEqual(
+      new Set((await strict.json() as any[]).map(row => row.id)),
+      new Set([86, 87]),
+    );
+    listRows = [existing];
+  });
+
   await t.test("list marks only own and received edit grants as creatable", async () => {
     const response = await request("/speditionen");
     assert.equal(response.status, 200);

@@ -2159,6 +2159,10 @@ tor?: string | null;
  * @nullable
  */
 search?: string | null;
+/**
+ * @nullable
+ */
+includeCarryover?: boolean | null;
 };
 
 export type ListPalletMovementsParams = {

@@ -2616,7 +2616,8 @@ export const ListShipmentsQueryParams = zod.object({
   "relation": zod.coerce.string().nullish(),
   "kennzeichen": zod.coerce.string().nullish(),
   "tor": zod.coerce.string().nullish(),
-  "search": zod.coerce.string().nullish()
+  "search": zod.coerce.string().nullish(),
+  "includeCarryover": zod.coerce.boolean().nullish()
 })
 
 export const ListShipmentsResponseItem = zod.object({

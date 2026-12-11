@@ -29,7 +29,7 @@ import { printDeckblatt } from "@/lib/print-deckblatt";
 import { Printer, ChevronsRight } from "lucide-react";
 import { stableShipmentComparison, midnightEtaComparison } from "./stable-sort";
 import { buildExportRows } from "./export-rows";
-import { changeShipmentDate } from "./date-filter";
+import { changeShipmentDate, isCarryoverShipment, shouldIncludeOpenCarryover } from "./date-filter";
 import { updateShipmentSpeditionen } from "./bulk-spedition-update";
 import { SHIPMENT_PRINT_PERMISSION, SHIPMENT_ADVANCE_PERMISSION, nextShipmentStatus, isInternalShipmentActionRole, hasCometShipmentActivity } from "@workspace/api-zod/shipment-actions";
 import { getShipmentDeckblatt, useMarkShipmentPrinted, useAdvanceShipmentStatus, getGetShipmentQueryKey, getGetShipmentHistoryQueryKey, type ShipmentStatusAdvanceInput } from "@workspace/api-client-react";
@@ -294,6 +294,9 @@ export default function ShipmentsPage() {
 
   const hiddenCount = COLUMN_DEFS.filter((c) => !cols[c.key]).length;
 
+  const currentToday = resolveWorkViewDates({ mode: "today" }, calendarNow).from;
+  const includeCarryover = shouldIncludeOpenCarryover(effectiveDates, currentToday);
+
   const queryParams = {
     search: search.trim().length > 2 || /^\d+$/.test(search.trim()) ? search.trim() : undefined,
     status: filterStatus !== "__all__" ? filterStatus : undefined,
@@ -302,6 +305,7 @@ export default function ShipmentsPage() {
     tor: filterTor !== "__all__" ? filterTor : undefined,
     dateFrom: effectiveDates.from || undefined,
     dateTo: effectiveDates.to || undefined,
+    includeCarryover: includeCarryover || undefined,
   };
 
   const shipmentRefreshOptions = useShipmentRefreshOptions();
@@ -1165,12 +1169,18 @@ export default function ShipmentsPage() {
                       case "bezeichnung": return <TableCell key="bezeichnung" className="text-slate-600 text-sm">{shipment.bezeichnung || "-"}</TableCell>;
                       case "eta": {
                         const sla = slaWarning(s, slaSettings ?? SLA_DEFAULTS);
+                        const carryover = includeCarryover && isCarryoverShipment(s, effectiveDates.from);
                         return (
                           <TableCell key="eta" className="text-xs">
                             <div className="text-slate-600">
                               {shipment.etaDate ? <div>ETA: <span className="font-medium text-slate-700">{format(new Date(shipment.etaDate), "dd.MM.yy")}{shipment.etaTime ? ` ${shipment.etaTime}` : ""}</span></div> : null}
                               {s.ataDate ? <div className="text-green-700">ATA: <span className="font-medium">{format(new Date(s.ataDate), "dd.MM.yy")}{s.ataTime ? ` ${s.ataTime}` : ""}</span></div> : null}
                               {!shipment.etaDate && !s.ataDate ? "-" : null}
+                              {carryover && (
+                                <div className="inline-flex items-center mt-1 mr-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                                  Vortag offen
+                                </div>
+                              )}
                               {sla && (
                                 <div className={`inline-flex items-center gap-1 mt-1 rounded px-1 py-0.5 text-[10px] font-semibold ${sla.level === "danger" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>
                                   <AlertTriangle className="w-2.5 h-2.5 shrink-0" />

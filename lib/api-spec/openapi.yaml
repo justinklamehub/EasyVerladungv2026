@@ -1453,6 +1453,10 @@ paths:
           in: query
           schema:
             type: ["string", "null"]
+        - name: includeCarryover
+          in: query
+          schema:
+            type: ["boolean", "null"]
       responses:
         "200":
           description: Shipments list

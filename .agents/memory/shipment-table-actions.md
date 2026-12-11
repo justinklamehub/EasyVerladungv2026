@@ -26,3 +26,9 @@ Verladungen mit ETA-Uhrzeit „00:00“ sollen immer ganz unten stehen, unabhän
 **Why:** Der Nutzer verlangt ausdrücklich „immer ganz unten“, nicht nur eine besondere Reihenfolge innerhalb eines Tages.
 
 **How to apply:** Diese Vorrangregel vor die sonstige Tabellen- und ATA-Sortierung setzen; bei Änderungen an Sortierung und Exportreihenfolge beibehalten.
+
+Offene Verladungen aus Vortagen (nicht „Abgefertigt“ und nicht „Storniert“) müssen am heutigen Datum mit angezeigt werden.
+
+**Why:** Der Nutzer verlangt ausdrücklich, dass stehen gebliebene Verladungen aus Vortagen in der Tagesansicht für heute sichtbar bleiben.
+
+**How to apply:** Bei aktivem Datumsfilter, der das heutige Datum einschließt, offene Einträge vor `dateFrom` per `includeCarryover` einbeziehen; abgeschlossene/stornierte Vortageseinträge sowie reine Vergangenheits- oder Zukunftsfilter bleiben unberührt.
