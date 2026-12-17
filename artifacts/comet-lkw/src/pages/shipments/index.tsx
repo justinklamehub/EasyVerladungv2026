@@ -44,7 +44,7 @@ type SortDir = "asc" | "desc";
 
 type ColKey =
   | "id" | "kennzeichen" | "spedition" | "subspedition"
-  | "art" | "relation" | "bezeichnung"
+  | "art" | "relation" | "bezeichnung" | "ladeliste"
   | "eta" | "status" | "ware" | "tor"
   | "gesperrt" | "cometBearbeitet" | "telefon" | "bemerkungen"
   | "createdBy" | "createdAt" | "updatedBy" | "updatedAt";
@@ -57,6 +57,7 @@ const COLUMN_DEFS: { key: ColKey; label: string }[] = [
   { key: "art",             label: "Art (LKW-Typ)" },
   { key: "relation",        label: "Relation" },
   { key: "bezeichnung",     label: "Bezeichnung" },
+  { key: "ladeliste",       label: "Ladeliste" },
   { key: "eta",             label: "ETA / ATA" },
   { key: "status",          label: "Status" },
   { key: "ware",            label: "Ware" },
@@ -79,6 +80,7 @@ const DEFAULT_COLS: Record<ColKey, boolean> = {
   art: true,
   relation: true,
   bezeichnung: true,
+  ladeliste: false,
   eta: true,
   status: true,
   ware: true,
@@ -858,7 +860,7 @@ export default function ShipmentsPage() {
                   </Button>
                 )}
               </div>
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 max-h-[70vh] overflow-y-auto">
                 {colOrder.map((key, idx) => {
                   const label = COLUMN_DEFS.find((c) => c.key === key)?.label ?? key;
                   return (
@@ -1105,6 +1107,7 @@ export default function ShipmentsPage() {
                   case "art": return <TableHead key="art">Art</TableHead>;
                   case "relation": return <TableHead key="relation">Relation</TableHead>;
                   case "bezeichnung": return <TableHead key="bezeichnung">Bezeichnung</TableHead>;
+                  case "ladeliste": return <TableHead key="ladeliste">Ladeliste</TableHead>;
                   case "eta": return <TableHead key="eta" className="cursor-pointer select-none" onClick={() => toggleSort("etaDate")}>ETA / ATA <SortIcon field="etaDate" sortField={sortField} sortDir={sortDir} /></TableHead>;
                   case "status": return <TableHead key="status" className="cursor-pointer select-none" onClick={() => toggleSort("status")}>Status <SortIcon field="status" sortField={sortField} sortDir={sortDir} /></TableHead>;
                   case "ware": return <TableHead key="ware">Ware</TableHead>;
@@ -1167,6 +1170,7 @@ export default function ShipmentsPage() {
                       case "art": return <TableCell key="art">{shipment.lkwArt || "-"}</TableCell>;
                       case "relation": return <TableCell key="relation" className="text-slate-600 text-sm">{shipment.relation || "-"}</TableCell>;
                       case "bezeichnung": return <TableCell key="bezeichnung" className="text-slate-600 text-sm">{shipment.bezeichnung || "-"}</TableCell>;
+                      case "ladeliste": return <TableCell key="ladeliste" className="text-slate-600 text-sm font-mono">{shipment.ladelistennummer || "-"}</TableCell>;
                       case "eta": {
                         const sla = slaWarning(s, slaSettings ?? SLA_DEFAULTS);
                         const carryover = includeCarryover && isCarryoverShipment(s, effectiveDates.from);
