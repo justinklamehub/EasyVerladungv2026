@@ -26,7 +26,9 @@ export default function WvvnPage() {
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to;
   const allowed = any();
   const params = { from, to };
-  const q = useGetWvvnState(params, { query: { enabled: allowed && valid, queryKey: ["/api/wvvn/state", params], staleTime: 10_000, refetchInterval: 30_000 } });
+  const [tab, setTab] = useState("");
+  // The protocol follows running scanner lists, so it reloads much faster than the other tabs.
+  const q = useGetWvvnState(params, { query: { enabled: allowed && valid, queryKey: ["/api/wvvn/state", params], refetchInterval: tab === "protokoll" || (!tab && !has(P.scan)) ? 5_000 : 30_000, refetchOnMount: "always", refetchOnWindowFocus: true } });
   const s = q.data;
   const tabs = [
     { id: "scan", label: "Erfassen", ok: has(P.scan) },
@@ -38,7 +40,6 @@ export default function WvvnPage() {
     { id: "import", label: "Import", ok: has(P.import) },
     { id: "verlauf", label: "Verlauf", ok: has(P.view) },
   ].filter((t) => t.ok);
-  const [tab, setTab] = useState("");
   const active = tabs.find((t) => t.id === tab)?.id ?? tabs[0]?.id;
 
   if (!allowed) return <div className="w-full min-w-0"><div className="rounded-lg border bg-white p-10 text-center text-sm text-slate-500" data-testid="text-denied">Für Werksverkauf / Vernichtung sind keine Bereiche für Ihr Konto freigegeben.</div></div>;
@@ -53,7 +54,7 @@ export default function WvvnPage() {
         </div>
         <Link href="/scanner/werksverkauf-vernichtung" className="ml-auto inline-flex items-center rounded-md border px-3 py-2 text-sm bg-white" data-testid="link-scanner">Scanner-Ansicht</Link>
       </div>
-      <Tabs value={active} onValueChange={setTab}>
+      <Tabs value={active} onValueChange={(t) => { setTab(t); if (t === "protokoll") void q.refetch(); }}>
         <TabsList className="flex flex-wrap h-auto w-full justify-start gap-1 p-1.5">
           {tabs.map((t) => <TabsTrigger key={t.id} value={t.id} className="text-xs px-3 py-1.5" data-testid={`tab-${t.id}`}>{t.label}</TabsTrigger>)}
         </TabsList>
@@ -61,7 +62,7 @@ export default function WvvnPage() {
       {stateTab && q.isError && <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 flex items-center justify-between gap-3"><span>Daten konnten nicht geladen werden: {errMsg(q.error)}</span><Button size="sm" variant="outline" onClick={() => q.refetch()}>Erneut versuchen</Button></div>}
       {stateTab && q.isLoading && <div className="space-y-3"><Skeleton className="h-12" /><Skeleton className="h-48" /></div>}
       {active === "scan" && <Scan canDelete={has(P.delete)} canFinish={has(P.finish)} />}
-      {active === "protokoll" && <History sessions={s?.sessions ?? []} truncated={!!s?.truncated} from={from} to={to} setFrom={setFrom} setTo={setTo} canExport={has(P.export)} canEdit={has(P.edit)} canRemove={has(P.remove)} loading={q.isLoading} />}
+      {active === "protokoll" && <History sessions={s?.sessions ?? []} articles={s?.articles ?? []} truncated={!!s?.truncated} from={from} to={to} setFrom={setFrom} setTo={setTo} canExport={has(P.export)} canEdit={has(P.edit)} canRemove={has(P.remove)} loading={q.isLoading} />}
       {s && active === "artikel" && <Articles articles={s.articles} canEdit={has(P.articles)} />}
       {s && active === "berichte" && <Reports reports={s.reports} canSend={has(P.settings)} canExport={has(P.export)} />}
       {s && active === "geraete" && <Devices devices={s.devices} canRevoke={has(P.devices)} />}

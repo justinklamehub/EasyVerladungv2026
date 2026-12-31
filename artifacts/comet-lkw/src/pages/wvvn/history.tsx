@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useGetWvvnSession, type WvvnSession } from "@workspace/api-client-react";
+import { useGetWvvnSession, type WvvnArticle, type WvvnSession } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,8 +9,8 @@ import { SessionEditor } from "./editor";
 import { SessionDeletion } from "./delete-session";
 import { MODES, MODE_LABEL, catLabel, downloadCsv, errMsg, fmtDateTime, fmtNum, sel } from "./lib";
 
-export function History({ sessions, truncated, from, to, setFrom, setTo, canExport, canEdit, canRemove, loading }: {
-  sessions: WvvnSession[]; truncated: boolean; from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void; canExport: boolean; canEdit: boolean; canRemove: boolean; loading: boolean;
+export function History({ sessions, articles, truncated, from, to, setFrom, setTo, canExport, canEdit, canRemove, loading }: {
+  sessions: WvvnSession[]; articles: WvvnArticle[]; truncated: boolean; from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void; canExport: boolean; canEdit: boolean; canRemove: boolean; loading: boolean;
 }) {
   const [mode, setMode] = useState("");
   const [status, setStatus] = useState("");
@@ -47,17 +47,17 @@ export function History({ sessions, truncated, from, to, setFrom, setTo, canExpo
                 </div></td></tr>))}</tbody></table>
         </div>
       )}
-      {open != null && <Detail key={`${open.id}-${open.action}`} id={open.id} initialAction={open.action} canExport={canExport} canEdit={canEdit} canRemove={canRemove} onClose={() => setOpen(null)} />}
+      {open != null && <Detail articles={articles} key={`${open.id}-${open.action}`} id={open.id} initialAction={open.action} canExport={canExport} canEdit={canEdit} canRemove={canRemove} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-function Detail({ id, initialAction, canExport, canEdit, canRemove, onClose }: { id: number; initialAction: "view" | "edit" | "delete"; canExport: boolean; canEdit: boolean; canRemove: boolean; onClose: () => void }) {
-  const q = useGetWvvnSession(id, { query: { queryKey: [`/api/wvvn/sessions/${id}`], enabled: true, retry: false } });
+function Detail({ articles, id, initialAction, canExport, canEdit, canRemove, onClose }: { articles: WvvnArticle[]; id: number; initialAction: "view" | "edit" | "delete"; canExport: boolean; canEdit: boolean; canRemove: boolean; onClose: () => void }) {
+  const q = useGetWvvnSession(id, { query: { queryKey: [`/api/wvvn/sessions/${id}`], enabled: true, retry: false, refetchInterval: 5_000, refetchOnMount: "always", refetchOnWindowFocus: true } });
   const [err, setErr] = useState("");
   const s = q.data;
   const [action, setAction] = useState(initialAction);
-  if (action === "edit" && s && canEdit && s.status === "done") return <SessionEditor session={s} onClose={() => setAction("view")} onDone={onClose} />;
+  if (action === "edit" && s && canEdit && s.status === "done") return <SessionEditor articles={articles} session={s} onClose={() => setAction("view")} onDone={onClose} />;
   if (action === "delete" && s && canRemove && s.status === "done") return <SessionDeletion session={s} onClose={() => setAction("view")} onDone={onClose} />;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useUpdateWvvnSession, type WvvnMode, type WvvnSession } from "@workspace/api-client-react";
+import { useUpdateWvvnSession, type WvvnArticle, type WvvnMode, type WvvnSession } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -7,11 +7,11 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MODES, MODE_LABEL, errMsg, fmtNum, parseQty, sel, useInvalidateWvvn } from "./lib";
 
-type Row = { key: string; id?: number; code: string; label: string; unit: string; qty: string };
+type Row = { key: string; id?: number; code: string; label: string; unit: string; factor: number; qty: string };
 
-export function SessionEditor({ session: s, onClose, onDone }: { session: WvvnSession; onClose: () => void; onDone: () => void }) {
+export function SessionEditor({ articles, session: s, onClose, onDone }: { articles: WvvnArticle[]; session: WvvnSession; onClose: () => void; onDone: () => void }) {
   const baseRevision = useRef(s.revision).current;
-  const [rows, setRows] = useState<Row[]>(() => s.items.map((i) => ({ key: `i${i.id}`, id: i.id, code: i.scannedCode, label: `${i.articleNumber} · ${i.articleName}`, unit: i.unit, qty: String(i.quantity).replace(".", ",") })));
+  const [rows, setRows] = useState<Row[]>(() => s.items.map((i) => ({ key: `i${i.id}`, id: i.id, code: i.scannedCode, label: `${i.articleNumber} · ${i.articleName}`, unit: i.unit, factor: i.veFactor, qty: String(i.quantity).replace(".", ",") })));
   const [mode, setMode] = useState<WvvnMode>(s.mode);
   const [kware, setKware] = useState(s.kware);
   const [netto, setNetto] = useState(s.netto);
@@ -22,14 +22,27 @@ export function SessionEditor({ session: s, onClose, onDone }: { session: WvvnSe
   const [err, setErr] = useState("");
   const m = useUpdateWvvnSession();
   const inv = useInvalidateWvvn();
-  const addRow = () => {
-    const q = parseQty(nQty);
-    if (!nCode.trim() || q == null) { setErr("Neue Position: Code und gültige Menge erforderlich."); return; }
-    setErr(""); setRows((r) => [...r, { key: `n${Date.now()}${r.length}`, code: nCode.trim(), label: `Neu: ${nCode.trim()}`, unit: "", qty: nQty }]); setNCode(""); setNQty("");
+  // Preview only; the server resolves the code again when saving.
+  const newRow = (): Row | null => {
+    const code = nCode.trim().replace(/\s/g, "");
+    if (!code || parseQty(nQty) == null) return null;
+    const matches = articles.filter((a) => a.active && [a.number, a.ean, a.veEan].includes(code));
+    const a = matches.length === 1 ? matches[0] : undefined;
+    const ve = !!a && code !== a.number && code === a.veEan;
+    return { key: `n${Date.now()}${rows.length}`, code, label: a ? `Neu: ${a.number} · ${a.name}` : `Neu: ${code}`, unit: a ? ve ? "VE" : "STK" : "", factor: ve ? a!.veFactor : 1, qty: nQty };
   };
+  const addRow = () => {
+    const row = newRow();
+    if (!row) { setErr("Neue Position: Code und gültige Menge erforderlich."); return; }
+    setErr(""); setRows((r) => [...r, row]); setNCode(""); setNQty("");
+  };
+  const total = rows.reduce((n, r) => n + (r.unit ? (parseQty(r.qty) ?? 0) * r.factor : 0), 0);
   const save = () => {
     const items = [];
-    for (const r of rows) {
+    // A position typed but not yet added with "Hinzufügen" must not get lost.
+    const typed = nCode.trim() || nQty.trim() ? newRow() : undefined;
+    if (typed === null) { setErr("Neue Position: Code und gültige Menge erforderlich."); return; }
+    for (const r of typed ? [...rows, typed] : rows) {
       const q = parseQty(r.qty);
       if (q == null) { setErr(`Ungültige Menge bei ${r.label}.`); return; }
       items.push(r.id != null ? { id: r.id, quantity: q } : { code: r.code, quantity: q });
@@ -64,11 +77,11 @@ export function SessionEditor({ session: s, onClose, onDone }: { session: WvvnSe
         </div>))}
         {rows.length === 0 && <div className="p-3 text-xs text-slate-500">Keine Positionen.</div>}</div>
       <div className="flex flex-wrap gap-2 items-end">
-        <div className="flex-1 min-w-[10rem]"><Label>Neue Position: Code</Label><Input value={nCode} onChange={(e) => setNCode(e.target.value)} data-testid="edit-new-code" /></div>
-        <div className="w-28"><Label>Menge</Label><Input inputMode="decimal" value={nQty} onChange={(e) => setNQty(e.target.value)} data-testid="edit-new-qty" /></div>
+        <div className="flex-1 min-w-[10rem]"><Label>Neue Position: Code</Label><Input value={nCode} onChange={(e) => setNCode(e.target.value)} data-testid="edit-new-code" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRow(); } }} /></div>
+        <div className="w-28"><Label>Menge</Label><Input inputMode="decimal" value={nQty} onChange={(e) => setNQty(e.target.value)} data-testid="edit-new-qty" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRow(); } }} /></div>
         <Button variant="outline" onClick={addRow}>Hinzufügen</Button>
       </div>
-      <p className="text-xs text-slate-500">Mengen in der Einheit der Position (Stück bzw. VE); der Server ordnet neue Codes dem Artikel zu. Gesamt aktuell: {fmtNum(s.pieces)} Stück.</p>
+      <p className="text-xs text-slate-500">Mengen in der Einheit der Position (Stück bzw. VE); der Server ordnet neue Codes dem Artikel zu. <span data-testid="edit-total">Gesamt in dieser Liste: {fmtNum(total)} Stück{rows.some((r) => !r.unit) ? " (ohne unbekannte Codes)" : ""}.</span> Gespeichert wird erst mit „Korrektur speichern“.</p>
       <div><Label>Begründung</Label><Input value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} data-testid="edit-reason" /></div>
       {err && <div className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700">{err}</div>}
       <div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Abbrechen</Button><Button disabled={m.isPending} onClick={save} data-testid="button-save-edit">Korrektur speichern</Button></div>

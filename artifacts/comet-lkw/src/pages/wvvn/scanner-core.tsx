@@ -265,8 +265,9 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
       {!canScan && error && <div className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700">{error}</div>}
 
       {sessions.length === 0 && <div className="rounded-lg border bg-white p-8 text-center text-sm text-slate-500" data-testid="text-no-lists">Keine offenen Listen auf diesem Gerät.</div>}
-      {MODES.map((m) => {
-        const list = sessions.filter((s) => s.mode === m);
+      {[...MODES].sort((a, b) => Number(b === ctx?.mode) - Number(a === ctx?.mode)).map((m) => {
+        // The list being captured stays on top, directly below the input.
+        const list = sessions.filter((s) => s.mode === m).sort((a, b) => Number(b.id === ctx?.id) - Number(a.id === ctx?.id));
         if (!list.length) return null;
         return (
           <section key={m} className="space-y-2">
