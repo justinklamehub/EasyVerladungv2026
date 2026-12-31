@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  useCommitWvvnImport, usePreviewWvvnImport, useRevokeWvvnDevice, useSendWvvnReports, useUpdateWvvnArticle, useUpdateWvvnSettings,
+  useCommitWvvnImport, usePreviewWvvnImport, useRevokeWvvnDevice, useResendWvvnReport, useSendWvvnReports, useUpdateWvvnArticle, useUpdateWvvnSettings,
   type WvvnArticle, type WvvnDevice, type WvvnEvent, type WvvnImportPreview, type WvvnReport, type WvvnSettings,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -91,17 +91,23 @@ export function Audit({ events }: { events: WvvnEvent[] }) {
 
 export function Reports({ reports, canSend, canExport }: { reports: WvvnReport[]; canSend: boolean; canExport: boolean }) {
   const m = useSendWvvnReports();
+  const one = useResendWvvnReport();
   const inv = useInvalidateWvvn();
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const resend = (r: WvvnReport) => {
+    if (!window.confirm(`Bericht ${MODE_LABEL[r.mode]} Nr. ${r.runningNo} als ECHTE E-Mail (erneut) senden?${r.status === "sent" || r.status === "uncertain" ? " Die Empfänger erhalten ihn möglicherweise doppelt." : ""}`)) return;
+    setMsg(null);
+    one.mutate({ id: r.id }, { onSuccess: (x) => setMsg({ ok: true, t: x.message }), onError: (e) => setMsg({ ok: false, t: errMsg(e) }), onSettled: () => { inv(); } });
+  };
   const send = () => {
     if (!window.confirm("Achtung: Es werden ECHTE E-Mails an die konfigurierten Empfänger versendet. Alle offenen Berichte jetzt senden?")) return;
     setMsg(null);
-    m.mutate(undefined, { onSuccess: (r) => { setMsg({ ok: true, t: r.message }); inv(); }, onError: (e) => setMsg({ ok: false, t: errMsg(e) }) });
+    m.mutate(undefined, { onSuccess: (r) => { setMsg({ ok: true, t: r.message }); inv(); }, onError: (e) => { setMsg({ ok: false, t: errMsg(e) }); inv(); } });
   };
   return (
     <div className="space-y-3">
       <p className="text-xs text-slate-500">Berichte erfassen alle noch nicht gemeldeten, abgeschlossenen Listen (ohne Archiv) tagesübergreifend (automatisch: bis Ende des Vortags, nie der laufende Tag; manuell: bis jetzt), je Modus ein Bericht. Später abgeschlossene Listen folgen im nächsten Bericht. Automatisch höchstens einmal je Berliner Tag und Modus.</p>
-      {canSend && <Button onClick={send} disabled={m.isPending} data-testid="button-send-reports">{m.isPending ? "Wird gesendet…" : "Offene Berichte jetzt senden / erneut versuchen"}</Button>}
+      {canSend && <Button onClick={send} disabled={m.isPending || one.isPending} data-testid="button-send-reports">{m.isPending ? "Wird gesendet…" : "Offene Berichte jetzt senden / erneut versuchen"}</Button>}
       {msg && <Msg ok={msg.ok}>{msg.t}</Msg>}
       {reports.length === 0 ? <div className="rounded-lg border bg-white p-10 text-center text-sm text-slate-500">Noch keine Berichte.</div> : (
         <div className="rounded-lg border bg-white divide-y">{reports.map((r) => (
@@ -111,6 +117,7 @@ export function Reports({ reports, canSend, canExport }: { reports: WvvnReport[]
             {r.error && <span className="text-xs text-red-700 w-full">{r.error}</span>}
             {canExport && <Button size="sm" variant="outline" className="ml-auto" disabled={r.legacy} title={r.legacy ? "Archivbericht ohne CSV" : undefined} data-testid={`button-report-csv-${r.id}`}
               onClick={() => { setMsg(null); downloadCsv(`reports/${r.id}/csv`, `wvvn-bericht-${r.id}.csv`).catch((e) => setMsg({ ok: false, t: errMsg(e) })); }}>CSV</Button>}
+            {canSend && !r.legacy && <Button size="sm" variant="outline" className={canExport ? "" : "ml-auto"} disabled={m.isPending || one.isPending} onClick={() => resend(r)} data-testid={`button-resend-report-${r.id}`}>{one.isPending && one.variables?.id === r.id ? "Wird gesendet…" : "Erneut senden"}</Button>}
           </div>))}</div>
       )}
     </div>

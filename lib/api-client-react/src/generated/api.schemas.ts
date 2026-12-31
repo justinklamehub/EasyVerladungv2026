@@ -2053,6 +2053,10 @@ export type SendWvvnReports200 = {
   message: string;
 };
 
+export type ResendWvvnReport200 = {
+  message: string;
+};
+
 export type ListPalletPurchasesParams = {
 dateFrom?: string;
 dateTo?: string;

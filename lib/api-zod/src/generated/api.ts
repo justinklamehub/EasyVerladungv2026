@@ -619,6 +619,15 @@ export const SendWvvnReportsResponse = zod.object({
 })
 
 
+export const ResendWvvnReportParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ResendWvvnReportResponse = zod.object({
+  "message": zod.string()
+})
+
+
 export const DownloadWvvnSessionCsvParams = zod.object({
   "id": zod.coerce.number()
 })

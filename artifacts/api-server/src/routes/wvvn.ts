@@ -10,7 +10,7 @@ import { ALL_PERMISSIONS, can } from "../lib/permissions";
 import { activeDevice, lockDevice, requirePermission, scannerIdentity, unlockDevice, type Identity } from "../lib/wvvn/access";
 import { articles, article, audit, buildCsv, defaults, device, iso, quantityPieces, report, resolveArticle, session, sessionDetail, settings, settingsSchema, transaction, WvvnError } from "../lib/wvvn/model";
 import { commitImport, prepareImport } from "../lib/wvvn/import";
-import { recipients, sendReports } from "../lib/wvvn/reports";
+import { recipients, resendReport, sendReports } from "../lib/wvvn/reports";
 import { checkData, records } from "../lib/einlagerung/model";
 import { editCompletedSession, deleteCompletedSession } from "../lib/wvvn/edit";
 
@@ -231,6 +231,9 @@ router.post("/wvvn/import/commit", requireAuth, handler(async (req, res) => {
 }));
 router.post("/wvvn/reports/send", requireAuth, handler(async (req, res) => {
   await requirePermission(req, "wvvn.settings"); res.json(await sendReports(true, actor(req)));
+}));
+router.post("/wvvn/reports/:id/send", requireAuth, handler(async (req, res) => {
+  await requirePermission(req, "wvvn.settings"); res.json(await resendReport(id(req.params.id), actor(req)));
 }));
 router.get("/wvvn/sessions/:id/csv", requireAuth, handler(async (req, res) => {
   await requirePermission(req, "wvvn.export");

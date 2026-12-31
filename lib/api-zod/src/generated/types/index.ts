@@ -120,6 +120,7 @@ export * from './reconciliationInput';
 export * from './reconciliationStatus';
 export * from './reconciliationUpdate';
 export * from './reconciliationUpdateStatus';
+export * from './resendWvvnReport200';
 export * from './searchEinlagerungMode';
 export * from './searchEinlagerungParams';
 export * from './searchScannerEinlagerungMode';

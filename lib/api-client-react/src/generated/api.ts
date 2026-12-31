@@ -95,6 +95,7 @@ import type {
   ReconciliationCommentInput,
   ReconciliationInput,
   ReconciliationUpdate,
+  ResendWvvnReport200,
   SearchEinlagerungParams,
   SearchScannerEinlagerungParams,
   SendWvvnReports200,
@@ -1357,6 +1358,70 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getSendWvvnReportsMutationOptions(options));
+    }
+
+export const getResendWvvnReportUrl = (id: number,) => {
+
+
+
+
+  return `/api/wvvn/reports/${id}/send`
+}
+
+export const resendWvvnReport = async (id: number, options?: RequestInit): Promise<ResendWvvnReport200> => {
+
+  return customFetch<ResendWvvnReport200>(getResendWvvnReportUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getResendWvvnReportMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendWvvnReport>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resendWvvnReport>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['resendWvvnReport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendWvvnReport>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  resendWvvnReport(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendWvvnReportMutationResult = NonNullable<Awaited<ReturnType<typeof resendWvvnReport>>>
+
+    export type ResendWvvnReportMutationError = ErrorType<unknown>
+
+    export const useResendWvvnReport = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendWvvnReport>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resendWvvnReport>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getResendWvvnReportMutationOptions(options));
     }
 
 export const getDownloadWvvnSessionCsvUrl = (id: number,) => {

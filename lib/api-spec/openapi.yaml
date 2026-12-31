@@ -251,6 +251,21 @@ paths:
                 required: [message]
                 properties:
                   message: { type: string }
+  /wvvn/reports/{id}/send:
+    post:
+      operationId: resendWvvnReport
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Single report sent again to the current recipients
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: { type: string }
   /wvvn/sessions/{id}/csv:
     get:
       operationId: downloadWvvnSessionCsv

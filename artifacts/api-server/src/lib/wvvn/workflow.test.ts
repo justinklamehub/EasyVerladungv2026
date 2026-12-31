@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { pool, type PoolClient } from "@workspace/db";
 import { editCompletedSession, deleteCompletedSession } from "./edit";
 import { buildCsv, ensureWvvnTables, sessionDetail } from "./model";
-import { reportWindow, prepareReport, remarkText } from "./reports";
+import { reportWindow, prepareReport, remarkText, deliverReport } from "./reports";
 import { UpdateWvvnSessionBody } from "@workspace/api-zod";
 
 after(async () => { await pool.end(); });
@@ -171,4 +171,23 @@ test("list remark appears in the CSV and mail text; different remarks are not me
   assert.ok(csv.includes("T;Test;Nein;Ja;2;ALLE;'=1+1"));
   assert.equal(remarkText([]), "");
   assert.ok(remarkText([{ id: 5, remark: "Rampe 3" }]).includes("Liste #5: Rampe 3"));
+});
+
+test("repeating a report sends CSV and remark; a failed repeat keeps it sent", async () => {
+  await ensureWvvnTables();
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    await c.query("INSERT INTO settings(key,value) VALUES('email_from','test@example.invalid') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value");
+    const r = (await c.query("INSERT INTO wvvn_reports(mode,report_date,running_no,status,csv,sent_at) VALUES('VERNICHTUNG','2026-01-01',999999,'sent','x',now()) RETURNING *")).rows[0];
+    const mails: any[] = [];
+    const ok = () => ({ sendMail: async (m: any) => { mails.push(m); return {}; }, close() {} }) as any;
+    assert.equal(await deliverReport(c, r, ["a@example.invalid"], "Test", ok), null);
+    assert.equal(mails[0].attachments[0].content.toString(), "x");
+    const broken = () => ({ sendMail: async () => { throw Object.assign(new Error("x"), { code: "EAUTH" }); }, close() {} }) as any;
+    assert.match((await deliverReport(c, r, ["a@example.invalid"], "Test", broken))!, /EAUTH/);
+    const after = (await c.query("SELECT status,error FROM wvvn_reports WHERE id=$1", [r.id])).rows[0];
+    assert.equal(after.status, "sent");
+    assert.match(after.error, /^Erneuter Versand/);
+  } finally { await c.query("ROLLBACK"); c.release(); }
 });

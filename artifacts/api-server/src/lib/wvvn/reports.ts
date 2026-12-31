@@ -41,59 +41,95 @@ export async function prepareReport(c: PoolClient, mode: string, now: Date, manu
   await audit(c, actor, "Tagesbericht erstellt", `${mode} Nr. ${runningNo}, ${ids.length} abgeschlossene Listen. ${manual ? "Manueller Versand bis jetzt." : `Tagesabschluss ${date} (Berlin), einschließlich älterer noch nicht gemeldeter Abschlüsse.`}`);
   return r.rows[0];
 }
+const modeName = (mode: string) => mode === "WERKSVERKAUF" ? "Werksverkauf" : "Vernichtung";
+type Settings = Awaited<ReturnType<typeof settings>>;
+const recipientsFor = (s: Settings, mode: string) => recipients(mode === "WERKSVERKAUF" ? s.salesRecipients : s.destructionRecipients);
+async function mailSettings(c: PoolClient): Promise<Record<string, string>> {
+  return Object.fromEntries((await c.query("SELECT key,value FROM settings WHERE key LIKE 'smtp_%' OR key='email_from'")).rows.map((row) => [row.key, row.value ?? ""]));
+}
+/** Sends one report snapshot. Returns an error text instead of throwing for mail failures. */
+export async function deliverReport(c: PoolClient, r: any, to: string[], actor: string, createTransport = createEmailTransport): Promise<string | null> {
+  const appSettings = await mailSettings(c);
+  const from = appSettings.email_from || process.env.SMTP_FROM;
+  // A failed repeat must not make an already delivered report eligible for automatic retries.
+  const wasSent = r.status === "sent";
+  const fail = async (status: string, message: string) => {
+    await c.query("UPDATE wvvn_reports SET status=$2,error=$3 WHERE id=$1",
+      [r.id, wasSent ? "sent" : status, wasSent ? `Erneuter Versand: ${message}` : message]);
+    return message;
+  };
+  if (!from) return fail("failed", "Kein Absender in den zentralen E-Mail-Einstellungen hinterlegt.");
+  if (!wasSent) await c.query("UPDATE wvvn_reports SET status='sending',error='' WHERE id=$1", [r.id]);
+  const remarks = (await c.query("SELECT id,remark FROM wvvn_sessions WHERE report_id=$1 AND remark<>'' ORDER BY id", [r.id])).rows;
+  let transport: ReturnType<typeof createEmailTransport> | undefined;
+  try {
+    transport = createTransport(appSettings);
+    const info = await transport.sendMail({
+      from, to, subject: `${r.mode} (${r.report_date}) Nr. ${r.running_no}`,
+      text: `Anbei der Bericht ${r.mode} für ${r.report_date}, Nr. ${r.running_no}.\nEr enthält die noch nicht gemeldeten abgeschlossenen Listen des Berichtstages sowie gegebenenfalls ältere offene Meldungen. Der automatische Tagesabschluss erfolgt um 00:00 Uhr (Europe/Berlin). Bereits versandte Berichte bleiben bei späteren Listenkorrekturen unverändert.\n` + remarkText(remarks),
+      attachments: [{ filename: `${r.mode}_${r.report_date}_Nr${r.running_no}.csv`, content: Buffer.from(r.csv, "utf8"), contentType: "text/csv; charset=utf-8" }],
+    });
+    if ((info as any).rejected?.length) throw Object.assign(new Error("Mindestens ein Empfänger wurde abgelehnt."), { uncertain: true });
+    await c.query("UPDATE wvvn_reports SET status='sent',sent_at=now(),error='' WHERE id=$1", [r.id]);
+    await audit(c, actor, wasSent ? "Bericht erneut versendet" : "Tagesbericht versendet", `${r.mode} Nr. ${r.running_no} an ${to.join(", ")}`);
+    return null;
+  } catch (error: any) {
+    const safelyRejected = !error.uncertain && (Number(error.responseCode) >= 400 || ["ECONNECTION", "EDNS", "EAUTH"].includes(error.code));
+    logger.error({ reportId: r.id, errorCode: error.code, responseCode: error.responseCode }, "WVVN report delivery failed");
+    const cause = [error.code, error.responseCode].filter(Boolean).join(" ") || "unbekannt";
+    return fail(safelyRejected ? "failed" : "uncertain", safelyRejected
+      ? `Mailserver nicht erreichbar oder Versand abgelehnt (Fehler ${cause}). Zentrale E-Mail-Einstellungen prüfen.`
+      : `Zustellung unklar (Fehler ${cause}). Keine automatische Wiederholung; Mailserver und Empfänger prüfen.`);
+  } finally { transport?.close(); }
+}
 // A separate session advisory lock spans enqueue+SMTP. Report snapshots and assignments
 // are committed before SMTP, so uncertain delivery is never automatically duplicated.
-export async function sendReports(manual = false, actor = "Automatik") {
+async function withSendLock(fn: (lock: PoolClient) => Promise<{ message: string }>) {
   const lock = await pool.connect();
   let acquired = false;
   try {
     acquired = (await lock.query("SELECT pg_try_advisory_lock(743169) AS locked")).rows[0].locked;
     if (!acquired) return { message: "Ein Berichtsversand läuft bereits." };
+    return await fn(lock);
+  } finally {
+    if (acquired) await lock.query("SELECT pg_advisory_unlock(743169)");
+    lock.release();
+  }
+}
+export async function sendReports(manual = false, actor = "Automatik") {
+  return withSendLock(async (lock) => {
     const s = await settings(lock);
     if (!manual && !s.mailEnabled) return { message: "Automatischer Versand ist deaktiviert." };
     // At/after local midnight, report the day that has just finished.
     // Later ticks also catch a missed midnight run, but never include today's work.
     let sent = 0;
+    const problems: string[] = [];
     for (const mode of ["WERKSVERKAUF", "VERNICHTUNG"]) {
-      const to = recipients(mode === "WERKSVERKAUF" ? s.salesRecipients : s.destructionRecipients);
+      const to = recipientsFor(s, mode);
       if (!to.length) {
-        if (manual) throw new WvvnError(`Kein Empfänger für ${mode === "WERKSVERKAUF" ? "Werksverkauf" : "Vernichtung"} eingestellt.`);
+        if (manual) problems.push(`${modeName(mode)}: Kein Empfänger eingestellt.`);
         continue;
       }
       const r = await transaction((c) => prepareReport(c, mode, new Date(), manual, actor));
       if (!r) continue;
-      const appSettings = Object.fromEntries((await lock.query("SELECT key,value FROM settings WHERE key LIKE 'smtp_%' OR key='email_from'")).rows.map((row) => [row.key, row.value ?? ""]));
-      const from = appSettings.email_from || process.env.SMTP_FROM;
-      if (!from) {
-        await lock.query("UPDATE wvvn_reports SET status='failed',error=$2 WHERE id=$1", [r.id, "Kein Absender in den zentralen E-Mail-Einstellungen hinterlegt."]);
-        if (manual) throw new WvvnError("Bitte zunächst den zentralen E-Mail-Absender konfigurieren.");
-        continue;
-      }
-      await lock.query("UPDATE wvvn_reports SET status='sending',error='' WHERE id=$1", [r.id]);
-      const remarks = (await lock.query("SELECT id,remark FROM wvvn_sessions WHERE report_id=$1 AND remark<>'' ORDER BY id", [r.id])).rows;
-      const transport = createEmailTransport(appSettings);
-      try {
-        const info = await transport.sendMail({
-          from, to, subject: `${mode} (${r.report_date}) Nr. ${r.running_no}`,
-          text: `Anbei der Bericht ${mode} für ${r.report_date}, Nr. ${r.running_no}.\nEr enthält die noch nicht gemeldeten abgeschlossenen Listen des Berichtstages sowie gegebenenfalls ältere offene Meldungen. Der automatische Tagesabschluss erfolgt um 00:00 Uhr (Europe/Berlin). Bereits versandte Berichte bleiben bei späteren Listenkorrekturen unverändert.\n` + remarkText(remarks),
-          attachments: [{ filename: `${mode}_${r.report_date}_Nr${r.running_no}.csv`, content: Buffer.from(r.csv, "utf8"), contentType: "text/csv; charset=utf-8" }],
-        });
-        if (info.rejected?.length) throw Object.assign(new Error("Mindestens ein Empfänger wurde abgelehnt; Zustellung an weitere Empfänger ist möglicherweise erfolgt."), { uncertain: true });
-        await lock.query("UPDATE wvvn_reports SET status='sent',sent_at=now(),error='' WHERE id=$1", [r.id]);
-        await audit(lock, actor, "Tagesbericht versendet", `${mode} Nr. ${r.running_no}`);
-        sent++;
-      } catch (error: any) {
-        const safelyRejected = !error.uncertain && (Number(error.responseCode) >= 400 || ["ECONNECTION", "EDNS", "EAUTH"].includes(error.code));
-        await lock.query("UPDATE wvvn_reports SET status=$2,error=$3 WHERE id=$1", [r.id, safelyRejected ? "failed" : "uncertain",
-          safelyRejected ? "Mailserver hat den Versand abgelehnt. Zentrale E-Mail-Konfiguration prüfen; erneuter Versuch möglich." :
-            "Zustellung unklar. Vor einem erneuten Versand Mailserver und Empfänger prüfen; keine automatische Wiederholung."]);
-        logger.error({ reportId: r.id, errorCode: error.code, responseCode: error.responseCode }, "WVVN report delivery failed");
-        if (manual) throw new WvvnError("Versand fehlgeschlagen oder Zustellung unklar. Details stehen beim Bericht.", 502);
-      } finally { transport.close(); }
+      const error = await deliverReport(lock, r, to, actor);
+      if (error) problems.push(`${modeName(mode)} Nr. ${r.running_no}: ${error}`);
+      else sent++;
     }
-    return { message: sent ? `${sent} Bericht(e) versendet.` : "Keine neuen abgeschlossenen Listen zu versenden." };
-  } finally {
-    if (acquired) await lock.query("SELECT pg_advisory_unlock(743169)");
-    lock.release();
-  }
+    const done = sent ? `${sent} Bericht(e) versendet.` : "";
+    if (manual && problems.length) throw new WvvnError([done, ...problems].filter(Boolean).join(" "), 502);
+    return { message: done || "Nichts versendet: Es gibt keine neuen abgeschlossenen Listen. Offene Listen zuerst abschließen; bereits gesendete Berichte unten über „Erneut senden“ verschicken." };
+  });
+}
+export async function resendReport(id: number, actor: string) {
+  return withSendLock(async (lock) => {
+    const r = (await lock.query("SELECT * FROM wvvn_reports WHERE id=$1", [id])).rows[0];
+    if (!r) throw new WvvnError("Bericht nicht gefunden.", 404);
+    if (r.legacy_id != null || !r.csv) throw new WvvnError("Archivberichte können nicht erneut versendet werden.");
+    const to = recipientsFor(await settings(lock), r.mode);
+    if (!to.length) throw new WvvnError(`Kein Empfänger für ${modeName(r.mode)} eingestellt.`);
+    const error = await deliverReport(lock, r, to, actor);
+    if (error) throw new WvvnError(error, 502);
+    return { message: `Bericht Nr. ${r.running_no} (${modeName(r.mode)}) an ${to.join(", ")} übergeben.` };
+  });
 }
