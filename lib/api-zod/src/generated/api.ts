@@ -2124,6 +2124,32 @@ export const GetEinlagerungStateResponse = zod.object({
 })
 
 
+export const bulkCreateEinlagerungArticlesBodyRowsMax = 5000;
+
+
+
+export const BulkCreateEinlagerungArticlesBody = zod.object({
+  "commit": zod.boolean(),
+  "rows": zod.array(zod.object({
+  "line": zod.number(),
+  "number": zod.string(),
+  "name": zod.string(),
+  "ean": zod.string(),
+  "veEan": zod.string(),
+  "veFactor": zod.string()
+})).min(1).max(bulkCreateEinlagerungArticlesBodyRowsMax)
+})
+
+export const BulkCreateEinlagerungArticlesResponse = zod.object({
+  "rows": zod.array(zod.object({
+  "line": zod.number(),
+  "number": zod.string(),
+  "status": zod.enum(['new', 'exists', 'error']),
+  "message": zod.string()
+}))
+})
+
+
 export const CreateEinlagerungRecordParams = zod.object({
   "kind": zod.coerce.string()
 })

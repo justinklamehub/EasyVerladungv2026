@@ -23,6 +23,7 @@ import type {
   AuditEntry,
   AuditLogPage,
   AuthUser,
+  BulkCreateEinlagerungArticles200,
   BulkShipmentInput,
   ClockDeletion,
   ClockEmployee,
@@ -56,6 +57,7 @@ import type {
   DeleteEinlagerungRecord200,
   DeliveryReportPreview,
   DeliveryReportResult,
+  EinlagerungArticleBulkInput,
   EinlagerungDataset,
   EinlagerungImportInput,
   EinlagerungImportPreview,
@@ -4911,6 +4913,71 @@ export function useGetEinlagerungState<TData = Awaited<ReturnType<typeof getEinl
 
 
 
+
+export const getBulkCreateEinlagerungArticlesUrl = () => {
+
+
+
+
+  return `/api/einlagerung/articles/bulk`
+}
+
+export const bulkCreateEinlagerungArticles = async (einlagerungArticleBulkInput: EinlagerungArticleBulkInput, options?: RequestInit): Promise<BulkCreateEinlagerungArticles200> => {
+
+  return customFetch<BulkCreateEinlagerungArticles200>(getBulkCreateEinlagerungArticlesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      einlagerungArticleBulkInput,)
+  }
+);}
+
+
+
+
+export const getBulkCreateEinlagerungArticlesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkCreateEinlagerungArticles>>, TError,{data: BodyType<EinlagerungArticleBulkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkCreateEinlagerungArticles>>, TError,{data: BodyType<EinlagerungArticleBulkInput>}, TContext> => {
+
+const mutationKey = ['bulkCreateEinlagerungArticles'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkCreateEinlagerungArticles>>, {data: BodyType<EinlagerungArticleBulkInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  bulkCreateEinlagerungArticles(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkCreateEinlagerungArticlesMutationResult = NonNullable<Awaited<ReturnType<typeof bulkCreateEinlagerungArticles>>>
+    export type BulkCreateEinlagerungArticlesMutationBody = BodyType<EinlagerungArticleBulkInput>
+    export type BulkCreateEinlagerungArticlesMutationError = ErrorType<unknown>
+
+    export const useBulkCreateEinlagerungArticles = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkCreateEinlagerungArticles>>, TError,{data: BodyType<EinlagerungArticleBulkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof bulkCreateEinlagerungArticles>>,
+        TError,
+        {data: BodyType<EinlagerungArticleBulkInput>},
+        TContext
+      > => {
+      return useMutation(getBulkCreateEinlagerungArticlesMutationOptions(options));
+    }
 
 export const getCreateEinlagerungRecordUrl = (kind: string,) => {
 

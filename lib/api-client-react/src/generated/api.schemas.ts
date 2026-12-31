@@ -5,6 +5,24 @@
  * COMET LKW-Verladungsverwaltung API
  * OpenAPI spec version: 0.1.0
  */
+export type EinlagerungArticleBulkInputRowsItem = {
+  line: number;
+  number: string;
+  name: string;
+  ean: string;
+  veEan: string;
+  veFactor: string;
+};
+
+export interface EinlagerungArticleBulkInput {
+  commit: boolean;
+  /**
+     * @minItems 1
+     * @maxItems 5000
+     */
+  rows: EinlagerungArticleBulkInputRowsItem[];
+}
+
 export type WvvnMode = typeof WvvnMode[keyof typeof WvvnMode];
 
 
@@ -2094,6 +2112,26 @@ export const SearchScannerEinlagerungMode = {
   artikel: 'artikel',
   auftraege: 'auftraege',
 } as const;
+
+export type BulkCreateEinlagerungArticles200RowsItemStatus = typeof BulkCreateEinlagerungArticles200RowsItemStatus[keyof typeof BulkCreateEinlagerungArticles200RowsItemStatus];
+
+
+export const BulkCreateEinlagerungArticles200RowsItemStatus = {
+  new: 'new',
+  exists: 'exists',
+  error: 'error',
+} as const;
+
+export type BulkCreateEinlagerungArticles200RowsItem = {
+  line: number;
+  number: string;
+  status: BulkCreateEinlagerungArticles200RowsItemStatus;
+  message: string;
+};
+
+export type BulkCreateEinlagerungArticles200 = {
+  rows: BulkCreateEinlagerungArticles200RowsItem[];
+};
 
 export type DeleteEinlagerungRecord200 = {
   ok: boolean;

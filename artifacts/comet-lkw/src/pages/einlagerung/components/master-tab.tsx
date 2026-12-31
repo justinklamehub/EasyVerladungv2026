@@ -1,6 +1,7 @@
 import type { EinlagerungState } from "@workspace/api-client-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EntityTable, ActiveBadge } from "./entity-table";
+import { ArticleCsvUpload } from "./article-csv-upload";
 import type { FieldSpec } from "./record-dialog";
 import { P, type Model } from "../lib";
 
@@ -32,7 +33,7 @@ export function MasterTab({ state, model, has }: { state: EinlagerungState; mode
           columns={[{ label: "Regal", render: (r) => <span className="font-medium">{t(r.d.name)}</span> }, { label: "Lage", render: (r) => model.shelfLabel(r) }, { label: "Position", render: (r) => t(r.d.position) }, { label: "Status", render: (r) => r.d.full ? <span className="text-red-700 font-medium">Voll</span> : <ActiveBadge on={r.d.active} /> }]} />
       </TabsContent>
       <TabsContent value="article">
-        <EntityTable kind="article" noun="Artikel" records={model.articles} canEdit={can} defaults={{ active: true }} searchText={(r) => t(r.d.number) + t(r.d.ean) + t(r.d.name)}
+        <EntityTable kind="article" noun="Artikel" records={model.articles} canEdit={can} extraActions={can ? <ArticleCsvUpload /> : undefined} defaults={{ active: true }} searchText={(r) => t(r.d.number) + t(r.d.ean) + t(r.d.name)}
           fields={[{ key: "number", label: "Artikelnummer", type: "text", required: true, hint: "Als Text, führende Nullen bleiben erhalten." }, { key: "ean", label: "EAN", type: "text" }, { key: "name", label: "Bezeichnung", type: "text" }, active]}
           columns={[{ label: "Artikelnummer", render: (r) => <span className="font-mono">{t(r.d.number)}</span> }, { label: "EAN", render: (r) => <span className="font-mono">{t(r.d.ean)}</span> }, { label: "Bezeichnung", render: (r) => t(r.d.name) }, { label: "Status", render: (r) => <ActiveBadge on={r.d.active} /> }]} />
       </TabsContent>

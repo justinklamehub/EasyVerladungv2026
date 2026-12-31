@@ -6,6 +6,7 @@ import {
   PreviewEinlagerungImportResponse, CommitEinlagerungImportResponse,
   ListWarehousePickupPlansResponse, SaveWarehousePickupPlanBody, SaveWarehousePickupPlanResponse,
   SaveWarehousePickupPlansBulkBody, SaveWarehousePickupPlansBulkResponse,
+  BulkCreateEinlagerungArticlesBody, BulkCreateEinlagerungArticlesResponse,
 } from "@workspace/api-zod";
 import { requireAuth } from "../lib/auth";
 import { can, type Permission } from "../lib/permissions";
@@ -14,6 +15,7 @@ import { commitImport, importSchema, prepareImport } from "../lib/einlagerung/im
 import { loadWarehouse, occupancy, search } from "../lib/einlagerung/search";
 import { listPickupPlans, pickupShipmentAccess, savePickupPlan } from "../lib/einlagerung/pickup-plans";
 import { savePickupBatch } from "../lib/einlagerung/pickup-batch";
+import { bulkArticles } from "../lib/einlagerung/article-bulk";
 
 const router = Router();
 // Only explicitly registered scanner aliases bypass authentication.
@@ -71,6 +73,12 @@ router.get(["/einlagerung/state", "/einlagerung/scanner/state"], scannerOrAuth, 
       speditionen: speditionen.rows };
   });
   res.json(GetEinlagerungStateResponse.parse(result));
+}));
+router.post("/einlagerung/articles/bulk", requireAuth, handler(async (req, res) => {
+  await permission(req, ["einlagerung.master"]);
+  const body = BulkCreateEinlagerungArticlesBody.parse(req.body);
+  const result = await transaction((client) => bulkArticles(client, body.rows, body.commit, req.session.username));
+  res.json(BulkCreateEinlagerungArticlesResponse.parse(result));
 }));
 router.post(["/einlagerung/records/:kind", "/einlagerung/scanner/records/:kind"], scannerOrAuth, handler(async (req, res) => {
   const kind = kindParam(req);
