@@ -11,4 +11,6 @@ export interface WvvnSessionInput {
   mode: WvvnMode;
   netto: boolean;
   kware: boolean;
+  /** @maxLength 1000 */
+  remark?: string;
 }

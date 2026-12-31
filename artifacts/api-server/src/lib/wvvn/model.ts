@@ -61,6 +61,7 @@ export async function ensureWvvnTables() {
     ALTER TABLE wvvn_sessions ADD COLUMN IF NOT EXISTS legacy_data JSONB NOT NULL DEFAULT '{}';
     ALTER TABLE wvvn_sessions ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE wvvn_sessions ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+    ALTER TABLE wvvn_sessions ADD COLUMN IF NOT EXISTS remark TEXT NOT NULL DEFAULT '';
     ALTER TABLE wvvn_items ADD COLUMN IF NOT EXISTS input_method TEXT NOT NULL DEFAULT 'manual';
     ALTER TABLE wvvn_reports ADD COLUMN IF NOT EXISTS automatic_day TEXT;
     CREATE UNIQUE INDEX IF NOT EXISTS wvvn_automatic_day ON wvvn_reports(mode,automatic_day) WHERE automatic_day IS NOT NULL;
@@ -136,7 +137,7 @@ export const session = (r: Row, items: WvvnItem[] = []): WvvnSession => ({
   id: r.id, mode: r.mode, netto: r.netto, kware: r.kware, status: r.status, actor: r.actor,
   createdAt: iso(r.created_at), finishedAt: r.finished_at ? iso(r.finished_at) : null,
   itemCount: Number(r.item_count ?? items.length), pieces: Number(r.pieces ?? items.reduce((n, i) => n + i.pieces, 0)),
-  legacy: r.legacy_id != null, revision: Number(r.revision ?? 0), reported: r.report_id != null, items,
+  legacy: r.legacy_id != null, remark: r.remark ?? "", revision: Number(r.revision ?? 0), reported: r.report_id != null, items,
 });
 export async function sessionDetail(c: PoolClient, id: number) {
   const r = await c.query("SELECT * FROM wvvn_sessions WHERE id=$1 AND deleted_at IS NULL", [id]);
@@ -160,14 +161,14 @@ export function csvCell(value: unknown) {
 export function buildCsv(rows: Row[]) {
   const groups = new Map<string, Row>();
   for (const r of rows) {
-    const key = JSON.stringify([r.article_number, r.article_name, r.netto, r.kware]);
+    const key = JSON.stringify([r.article_number, r.article_name, r.netto, r.kware, r.remark ?? ""]);
     const group = groups.get(key) ?? { ...r, milli: 0 };
     group.milli += Math.round(Number(r.pieces) * 1000);
     groups.set(key, group);
   }
-  const lines: unknown[][] = [["Artikelnummer", "Artikelname", "Netto", "K-Ware", "Menge", "Charge"]];
+  const lines: unknown[][] = [["Artikelnummer", "Artikelname", "Netto", "K-Ware", "Menge", "Charge", "Bemerkung"]];
   for (const r of [...groups.values()].sort((a, b) => String(a.article_number).localeCompare(String(b.article_number)))) {
-    lines.push([r.article_number, r.article_name, r.netto ? "Ja" : "Nein", r.kware ? "Ja" : "Nein", String(r.milli / 1000).replace(".", ","), "ALLE"]);
+    lines.push([r.article_number, r.article_name, r.netto ? "Ja" : "Nein", r.kware ? "Ja" : "Nein", String(r.milli / 1000).replace(".", ","), "ALLE", r.remark ?? ""]);
   }
   return "\uFEFF" + lines.map((line) => line.map(csvCell).join(";")).join("\r\n") + "\r\n";
 }

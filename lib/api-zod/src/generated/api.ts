@@ -24,6 +24,7 @@ export const getWvvnStateResponseSettingsOneDestructionRecipientsMax = 2000;
 
 export const GetWvvnStateResponse = zod.object({
   "sessions": zod.array(zod.object({
+  "remark": zod.string(),
   "revision": zod.number(),
   "reported": zod.boolean(),
   "id": zod.number(),
@@ -109,6 +110,7 @@ export const GetWvvnScannerStateResponse = zod.object({
   "createdAt": zod.string()
 }),zod.null()]),
   "sessions": zod.array(zod.object({
+  "remark": zod.string(),
   "revision": zod.number(),
   "reported": zod.boolean(),
   "id": zod.number(),
@@ -157,6 +159,7 @@ export const UnlockWvvnScannerResponse = zod.object({
   "createdAt": zod.string()
 }),zod.null()]),
   "sessions": zod.array(zod.object({
+  "remark": zod.string(),
   "revision": zod.number(),
   "reported": zod.boolean(),
   "id": zod.number(),
@@ -217,13 +220,19 @@ export const LookupWvvnArticleResponse = zod.object({
 })
 
 
+export const createWvvnSessionBodyRemarkMax = 1000;
+
+
+
 export const CreateWvvnSessionBody = zod.object({
   "mode": zod.enum(['WERKSVERKAUF', 'VERNICHTUNG']),
   "netto": zod.boolean(),
-  "kware": zod.boolean()
+  "kware": zod.boolean(),
+  "remark": zod.string().max(createWvvnSessionBodyRemarkMax).optional()
 })
 
 export const CreateWvvnSessionResponse = zod.object({
+  "remark": zod.string(),
   "revision": zod.number(),
   "reported": zod.boolean(),
   "id": zod.number(),
@@ -302,6 +311,7 @@ export const UpdateWvvnSessionBody = zod.object({
 })
 
 export const UpdateWvvnSessionResponse = zod.object({
+  "remark": zod.string(),
   "revision": zod.number(),
   "reported": zod.boolean(),
   "id": zod.number(),
@@ -334,6 +344,7 @@ export const GetWvvnSessionParams = zod.object({
 })
 
 export const GetWvvnSessionResponse = zod.object({
+  "remark": zod.string(),
   "revision": zod.number(),
   "reported": zod.boolean(),
   "id": zod.number(),
@@ -383,6 +394,7 @@ export const AddWvvnItemBody = zod.object({
 })
 
 export const AddWvvnItemResponse = zod.object({
+  "remark": zod.string(),
   "revision": zod.number(),
   "reported": zod.boolean(),
   "id": zod.number(),
@@ -416,6 +428,7 @@ export const DeleteWvvnItemParams = zod.object({
 })
 
 export const DeleteWvvnItemResponse = zod.object({
+  "remark": zod.string(),
   "revision": zod.number(),
   "reported": zod.boolean(),
   "id": zod.number(),
@@ -448,6 +461,7 @@ export const FinalizeWvvnSessionParams = zod.object({
 })
 
 export const FinalizeWvvnSessionResponse = zod.object({
+  "remark": zod.string(),
   "revision": zod.number(),
   "reported": zod.boolean(),
   "id": zod.number(),

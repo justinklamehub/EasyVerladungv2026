@@ -68,6 +68,7 @@ function Detail({ id, initialAction, canExport, canEdit, canRemove, onClose }: {
         {s && (
           <div className="space-y-3 text-sm">
             <p>{MODE_LABEL[s.mode]} · Netto: {s.netto ? "Ja" : "Nein"} · Kategorie: {catLabel(s.kware)} · {s.status === "open" ? "Offen" : "Abgeschlossen"} · {s.actor} · {fmtNum(s.pieces)} Stück{s.legacy ? " · Archiv" : ""}</p>
+            {s.remark && <p className="whitespace-pre-wrap break-words">Bemerkung: {s.remark}</p>}
             {canExport && <Button size="sm" variant="outline" data-testid="button-export-session" onClick={() => { setErr(""); downloadCsv(`sessions/${id}/csv`, `wvvn-liste-${id}.csv`).catch((e) => setErr(errMsg(e))); }}>CSV exportieren</Button>}
             <div className="flex flex-wrap gap-2">
               {canEdit && s.status === "done" && <Button size="sm" onClick={() => setAction("edit")} data-testid="button-edit-session">Liste bearbeiten</Button>}

@@ -118,14 +118,18 @@ router.get("/wvvn/scanner/lookup", handler(async (req, res) => {
   }); res.json(LookupWvvnArticleResponse.parse(result));
 }));
 router.post("/wvvn/scanner/sessions", handler(async (req, res) => {
-  const b = CreateWvvnSessionBody.parse(req.body);
+  const b = CreateWvvnSessionBody.parse(req.body), remark = b.remark?.trim() ?? "";
   const result = await transaction(async (c) => {
     const who = await scannerIdentity(c, req, res);
     let r = await c.query("SELECT id FROM wvvn_sessions WHERE owner_key=$1 AND mode=$2 AND netto=$3 AND kware=$4 AND status='open' AND legacy_id IS NULL", [who.owner, b.mode, b.netto, b.kware]);
     if (!r.rowCount) {
-      r = await c.query(`INSERT INTO wvvn_sessions(owner_key,actor,mode,netto,kware,status)
-        VALUES($1,$2,$3,$4,$5,'open') RETURNING id`, [who.owner, who.actor, b.mode, b.netto, b.kware]);
+      r = await c.query(`INSERT INTO wvvn_sessions(owner_key,actor,mode,netto,kware,status,remark)
+        VALUES($1,$2,$3,$4,$5,'open',$6) RETURNING id`, [who.owner, who.actor, b.mode, b.netto, b.kware, remark]);
       await audit(c, who.actor, "Liste angelegt", `#${r.rows[0].id} ${b.mode}, Netto=${b.netto}, K-Ware=${b.kware}`);
+    } else if (remark) {
+      // Continuing an open list: keep the earlier remark and add the new one.
+      await c.query(`UPDATE wvvn_sessions SET remark=CASE WHEN remark='' THEN $2
+        WHEN position($2 in remark)>0 THEN remark ELSE left(remark || chr(10) || $2, 1000) END WHERE id=$1`, [r.rows[0].id, remark]);
     }
     return sessionDetail(c, r.rows[0].id);
   }); res.json(GetWvvnSessionResponse.parse(result));
@@ -232,7 +236,7 @@ router.get("/wvvn/sessions/:id/csv", requireAuth, handler(async (req, res) => {
   await requirePermission(req, "wvvn.export");
   const csv = await transaction(async (c) => {
     await sessionDetail(c, id(req.params.id));
-    const r = await c.query(`SELECT i.*,s.netto,s.kware FROM wvvn_items i JOIN wvvn_sessions s ON s.id=i.session_id
+    const r = await c.query(`SELECT i.*,s.netto,s.kware,s.remark FROM wvvn_items i JOIN wvvn_sessions s ON s.id=i.session_id
       WHERE s.id=$1 AND i.deleted_at IS NULL ORDER BY i.id`, [id(req.params.id)]);
     return buildCsv(r.rows);
   });

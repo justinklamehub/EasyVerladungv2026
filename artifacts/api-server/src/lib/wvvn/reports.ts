@@ -8,6 +8,9 @@ export function recipients(input: string) {
   if (list.some((s) => !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(s))) throw new WvvnError("Bitte gültige E-Mail-Adressen mit Komma oder Semikolon trennen.");
   return list;
 }
+export function remarkText(rows: { id: number; remark: string }[]) {
+  return rows.length ? `\nBemerkungen:\n${rows.map((r) => `Liste #${r.id}: ${r.remark}`).join("\n")}\n` : "";
+}
 export function berlinNow(now = new Date()) {
   const date = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
   const time = now.toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -29,7 +32,7 @@ export async function prepareReport(c: PoolClient, mode: string, now: Date, manu
     AND ($2::text IS NULL OR finished_at < ($2::date::timestamp AT TIME ZONE 'Europe/Berlin')) ORDER BY id`, [mode, cutoffDate]);
   if (!closed.rowCount) return null;
   const ids = closed.rows.map((row) => row.id);
-  const rows = await c.query(`SELECT i.*,s.netto,s.kware FROM wvvn_items i JOIN wvvn_sessions s ON s.id=i.session_id
+  const rows = await c.query(`SELECT i.*,s.netto,s.kware,s.remark FROM wvvn_items i JOIN wvvn_sessions s ON s.id=i.session_id
     WHERE s.id=ANY($1::integer[]) AND i.deleted_at IS NULL ORDER BY i.id`, [ids]);
   const runningNo = Number((await c.query("SELECT COALESCE(MAX(running_no),0)+1 AS n FROM wvvn_reports WHERE mode=$1", [mode])).rows[0].n);
   const r = await c.query(`INSERT INTO wvvn_reports(mode,report_date,running_no,status,csv,automatic_day)
@@ -67,11 +70,12 @@ export async function sendReports(manual = false, actor = "Automatik") {
         continue;
       }
       await lock.query("UPDATE wvvn_reports SET status='sending',error='' WHERE id=$1", [r.id]);
+      const remarks = (await lock.query("SELECT id,remark FROM wvvn_sessions WHERE report_id=$1 AND remark<>'' ORDER BY id", [r.id])).rows;
       const transport = createEmailTransport(appSettings);
       try {
         const info = await transport.sendMail({
           from, to, subject: `${mode} (${r.report_date}) Nr. ${r.running_no}`,
-          text: `Anbei der Bericht ${mode} für ${r.report_date}, Nr. ${r.running_no}.\nEr enthält die noch nicht gemeldeten abgeschlossenen Listen des Berichtstages sowie gegebenenfalls ältere offene Meldungen. Der automatische Tagesabschluss erfolgt um 00:00 Uhr (Europe/Berlin). Bereits versandte Berichte bleiben bei späteren Listenkorrekturen unverändert.\n`,
+          text: `Anbei der Bericht ${mode} für ${r.report_date}, Nr. ${r.running_no}.\nEr enthält die noch nicht gemeldeten abgeschlossenen Listen des Berichtstages sowie gegebenenfalls ältere offene Meldungen. Der automatische Tagesabschluss erfolgt um 00:00 Uhr (Europe/Berlin). Bereits versandte Berichte bleiben bei späteren Listenkorrekturen unverändert.\n` + remarkText(remarks),
           attachments: [{ filename: `${mode}_${r.report_date}_Nr${r.running_no}.csv`, content: Buffer.from(r.csv, "utf8"), contentType: "text/csv; charset=utf-8" }],
         });
         if (info.rejected?.length) throw Object.assign(new Error("Mindestens ein Empfänger wurde abgelehnt; Zustellung an weitere Empfänger ist möglicherweise erfolgt."), { uncertain: true });

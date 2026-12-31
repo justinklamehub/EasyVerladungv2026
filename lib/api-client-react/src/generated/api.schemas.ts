@@ -17,6 +17,8 @@ export interface WvvnSessionInput {
   mode: WvvnMode;
   netto: boolean;
   kware: boolean;
+  /** @maxLength 1000 */
+  remark?: string;
 }
 
 export type WvvnItemInputInputMethod = typeof WvvnItemInputInputMethod[keyof typeof WvvnItemInputInputMethod];
@@ -75,6 +77,7 @@ export const WvvnSessionStatus = {
 } as const;
 
 export interface WvvnSession {
+  remark: string;
   revision: number;
   reported: boolean;
   id: number;

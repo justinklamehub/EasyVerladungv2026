@@ -2123,6 +2123,7 @@ components:
         mode: { $ref: "#/components/schemas/WvvnMode" }
         netto: { type: boolean }
         kware: { type: boolean }
+        remark: { type: string, maxLength: 1000 }
     WvvnItemInput:
       type: object
       required: [code, quantity, requestId, inputMethod]
@@ -2146,8 +2147,9 @@ components:
         createdAt: { type: string }
     WvvnSession:
       type: object
-      required: [id, mode, netto, kware, status, actor, createdAt, finishedAt, itemCount, pieces, legacy, items, revision, reported]
+      required: [id, mode, netto, kware, status, actor, createdAt, finishedAt, itemCount, pieces, legacy, items, revision, reported, remark]
       properties:
+        remark: { type: string }
         revision: { type: integer }
         reported: { type: boolean }
         id: { type: integer }

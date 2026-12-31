@@ -38,3 +38,15 @@ Tageslisten sollen automatisch um 00:00 Uhr an einen einstellbaren Verteiler geh
 **Why:** Der Nutzer hat Mitternacht ausdrücklich als Tagesabschluss vorgegeben.
 
 **How to apply:** Den gerade abgeschlossenen lokalen Kalendertag melden, nicht versehentlich den neuen Tag. Historische Importlisten weiterhin nicht erneut automatisch melden. Ein fehlender Verteiler darf nicht durch eine geratene Empfängeradresse ersetzt werden.
+
+Die Erfassung muss mit dem Zebra TC53E (Hardwarescanner des MDE) funktionieren.
+
+**Why:** Der Nutzer meldete, dass Scannen mit seinem Gerät nicht funktioniert.
+
+**How to apply:** Scans nicht von Enter oder einzelnen Tastenereignissen abhängig machen (Android/DataWedge liefert beides nicht zuverlässig). Ob die Korrektur auf dem echten Gerät wirkt, ist erst nach Nutzerrückmeldung belegt.
+
+Vor Beginn einer Liste gibt es ein Bemerkungsfeld; die Bemerkung muss in der Bericht-Mail und in der Excel-/CSV-Datei stehen.
+
+**Why:** Ausdrückliche Anforderung des Nutzers.
+
+**How to apply:** Bei neuen Ausgaben oder Berichtsformaten die Bemerkung mitführen und Listen mit unterschiedlicher Bemerkung nicht zusammenfassen.

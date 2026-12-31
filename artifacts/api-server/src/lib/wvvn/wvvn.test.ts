@@ -31,7 +31,7 @@ test("CSV groups by article and both flags, with semicolon BOM escaping and form
   const base: Row = { article_number: "000123", article_name: 'A;"B"\nC', pieces: 0.1, netto: false, kware: true };
   const csv = buildCsv([base, { ...base, pieces: 0.2 }, { ...base, netto: true, pieces: 12 }, { ...base, kware: false, pieces: 24 },
     { ...base, article_number: "=FORMULA", article_name: "+Name", pieces: 1 }]);
-  assert.ok(csv.startsWith("\uFEFFArtikelnummer;Artikelname;Netto;K-Ware;Menge;Charge\r\n"));
+  assert.ok(csv.startsWith("\uFEFFArtikelnummer;Artikelname;Netto;K-Ware;Menge;Charge;Bemerkung\r\n"));
   assert.ok(csv.includes('"A;""B""\nC";Nein;Ja;0,3;ALLE'));
   assert.ok(csv.includes(";Ja;Ja;12;ALLE"));
   assert.ok(csv.includes(";Nein;Nein;24;ALLE"));

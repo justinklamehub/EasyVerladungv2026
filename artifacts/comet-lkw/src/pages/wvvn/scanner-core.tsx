@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { emptyBurst, isScannerBurst, trackInput, SCAN_IDLE_MS } from "./scan-input";
 import { MODES, MODE_LABEL, catLabel, errMsg, fmtDateTime, fmtNum, parseQty } from "./lib";
 
 type Method = "scan" | "manual";
@@ -20,6 +22,7 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
   const [selMode, setSelMode] = useState<WvvnMode | null>(null);
   const [selCat, setSelCat] = useState<"kware" | "retoure" | null>(null);
   const [selNetto, setSelNetto] = useState(false);
+  const [remark, setRemark] = useState("");
   const [ctx, setCtx] = useState<Ctx | null>(null);
   const [inputKind, setInputKind] = useState<Method | "auto">("auto");
   const [code, setCode] = useState("");
@@ -30,7 +33,9 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
   const [info, setInfo] = useState("");
   const lock = useRef(false);
   const pasted = useRef(false);
-  const keyTiming = useRef({ count: 0, last: 0 });
+  const burst = useRef(emptyBurst());
+  const scanTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const submitRef = useRef<(method: Method) => Promise<void>>(async () => {});
   const reqRef = useRef<{ key: string; id: string } | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const observedContext = useRef<number | null>(null);
@@ -62,15 +67,16 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
     }
   }, [ctx, current, busy, create.isPending]);
 
-  const resetSelection = () => { setCtx(null); setPending(null); setQty(""); setCode(""); setSelMode(null); setSelCat(null); setSelNetto(false); setError(""); };
+  const resetSelection = () => { setCtx(null); setPending(null); setQty(""); setCode(""); setSelMode(null); setSelCat(null); setSelNetto(false); setRemark(""); setError(""); };
 
   const start = async () => {
     if (lock.current || !selMode || !selCat) return;
     lock.current = true; setBusy(true); setError(""); setInfo("");
     try {
       const kware = selCat === "kware";
-      const s = await create.mutateAsync({ data: { mode: selMode, netto: selNetto, kware } });
+      const s = await create.mutateAsync({ data: { mode: selMode, netto: selNetto, kware, remark: remark.trim() } });
       await patch(s);
+      setRemark("");
       setCtx({ id: s.id, mode: s.mode, kware: s.kware, netto: s.netto });
       refresh();
     } catch (e) { setError(errMsg(e)); } finally { lock.current = false; setBusy(false); }
@@ -97,6 +103,7 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
   };
 
   const submit = async (method: Method) => {
+    clearTimeout(scanTimer.current);
     if (lock.current || !canScan || !ctx || !current) return;
     const c = code.trim().replace(/\s/g, "");
     if (!c && !pending) return;
@@ -124,11 +131,25 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
       setError(errMsg(e));
     } finally {
       pasted.current = false;
-      keyTiming.current = { count: 0, last: 0 };
+      burst.current = emptyBurst();
       lock.current = false; setBusy(false);
       setTimeout(() => codeRef.current?.focus(), 0);
     }
   };
+
+  submitRef.current = submit;
+  useEffect(() => () => clearTimeout(scanTimer.current), [ctx?.id, pending, inputKind]);
+  // Handscanner types into whatever has focus: route it to the code field.
+  useEffect(() => {
+    if (!ctx || pending) return;
+    const refocus = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || target?.closest("input,textarea,select,[role=dialog]")) return;
+      if ((e.key.length === 1 && e.key !== " ") || e.key === "Unidentified") codeRef.current?.focus();
+    };
+    window.addEventListener("keydown", refocus, true);
+    return () => window.removeEventListener("keydown", refocus, true);
+  }, [ctx, pending]);
 
   const remove = async (s: WvvnSession, itemId: number) => {
     if (lock.current || !window.confirm("Position wirklich entfernen?")) return;
@@ -169,6 +190,10 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm"><Switch disabled={busy} checked={selNetto} onCheckedChange={setSelNetto} data-testid="switch-netto" />Netto-Kunde (Kennzeichen, kein Preis)</label>
+          <div>
+            <Label htmlFor="wvvn-remark">Bemerkung (optional)</Label>
+            <Textarea id="wvvn-remark" value={remark} maxLength={1000} rows={2} disabled={busy} onChange={(e) => setRemark(e.target.value)} data-testid="input-remark" />
+          </div>
           <Button className="h-11 w-full" disabled={busy || !selMode || !selCat} onClick={start} data-testid="button-start">Vorgang starten / fortsetzen</Button>
           {error && <div className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700" data-testid="text-scan-error">{error}</div>}
           {info && <div className="rounded-md border border-emerald-200 bg-emerald-50 p-2 text-sm text-emerald-800" data-testid="text-scan-info">{info}</div>}
@@ -181,6 +206,7 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
             <div className="flex-1 text-sm"><span className="font-semibold" data-testid="text-context">{tag(ctx)}</span><span className="text-xs text-slate-500"> · Liste #{ctx.id}</span></div>
             <Button type="button" size="sm" variant="outline" disabled={busy} onClick={switchContext} data-testid="button-switch-context">Vorgang wechseln</Button>
           </div>
+          {current?.remark && <p className="text-sm text-slate-600 whitespace-pre-wrap break-words">Bemerkung: {current.remark}</p>}
           {!pending && (
             <>
               <div>
@@ -190,23 +216,28 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
                   <Button type="button" size="sm" variant={inputKind === "scan" ? "default" : "outline"} onClick={() => setInputKind("scan")} data-testid="button-kind-scan">Scanner</Button>
                   <Button type="button" size="sm" variant={inputKind === "manual" ? "default" : "outline"} onClick={() => setInputKind("manual")} data-testid="button-kind-manual">Manuell</Button>
                 </div>
-                <p className="text-xs text-slate-500 mt-1">{inputKind === "auto" ? "Schnelle Handscanner-Eingaben mit Enter werden erkannt: EAN = 1 Stück, VE-EAN = 1 VE. Tippen, Einfügen oder „Suchen“ fragt die Menge ab. Bei nicht erkannten Scannern „Scanner“ wählen." : inputKind === "scan" ? "Handscanner mit Enter: EAN = 1 Stück, VE-EAN = 1 VE; Artikelnummern fragen die Menge ab. Zum Tippen bitte „Manuell“ wählen." : "Bei manueller Eingabe wird immer die Menge abgefragt."}</p>
+                <p className="text-xs text-slate-500 mt-1">{inputKind === "auto" ? "Handscanner-Eingaben werden erkannt: EAN = 1 Stück, VE-EAN = 1 VE. Tippen, Einfügen oder „Suchen“ fragt die Menge ab. Bei nicht erkannten Scannern „Scanner“ wählen." : inputKind === "scan" ? "Handscanner: EAN = 1 Stück, VE-EAN = 1 VE; Artikelnummern fragen die Menge ab. Zum Tippen bitte „Manuell“ wählen." : "Bei manueller Eingabe wird immer die Menge abgefragt."}</p>
               </div>
               <div>
                 <Label>Artikelnummer, EAN oder VE-EAN</Label>
-                <Input ref={codeRef} autoFocus autoComplete="off" className="h-12 text-lg" value={code} disabled={busy} data-testid="input-code"
-                  onChange={(e) => { setCode(e.target.value); if (!e.target.value) { keyTiming.current = { count: 0, last: 0 }; pasted.current = false; } }}
-                  onPaste={() => { pasted.current = true; keyTiming.current.count = 0; }}
+                <Input ref={codeRef} autoFocus autoComplete="off" className="h-12 text-lg" value={code} readOnly={busy} inputMode={inputKind === "scan" ? "none" : "text"} data-testid="input-code"
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setCode(value);
+                    clearTimeout(scanTimer.current);
+                    burst.current = trackInput(burst.current, value, performance.now());
+                    if (!value) pasted.current = false;
+                    // Scanners without an Enter suffix: submit once the input stops.
+                    else if (inputKind !== "manual" && !pasted.current && isScannerBurst(burst.current))
+                      scanTimer.current = setTimeout(() => void submitRef.current("scan"), SCAN_IDLE_MS);
+                  }}
+                  onPaste={() => { pasted.current = true; }}
                   onKeyDown={(e) => {
-                    const now = performance.now(), t = keyTiming.current;
-                    if (e.key === "Enter") {
+                    if (e.key === "Enter" || (e.key === "Tab" && code.trim() && isScannerBurst(burst.current))) {
                       e.preventDefault();
-                      const scan = !pasted.current && (inputKind === "scan" || inputKind === "auto" && t.count >= 6 && now - t.last < 120);
+                      const scan = !pasted.current && (inputKind === "scan" || inputKind === "auto" && isScannerBurst(burst.current) && performance.now() - burst.current.last < SCAN_IDLE_MS);
                       void submit(scan ? "scan" : "manual");
-                    } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                      t.count = now - t.last <= 40 ? t.count + 1 : 1;
-                      t.last = now;
-                    } else { t.count = 0; }
+                    }
                   }} />
               </div>
             </>
@@ -250,6 +281,7 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
                     {canFinish && <Button size="sm" disabled={busy || s.items.length === 0} onClick={() => finish(s)} data-testid={`button-finish-${s.id}`}>Abschließen</Button>}
                   </div>
                 </div>
+                {s.remark && <p className="px-3 py-2 text-sm text-slate-600 whitespace-pre-wrap break-words border-b">Bemerkung: {s.remark}</p>}
                 {s.items.length === 0 ? <div className="p-3 text-xs text-slate-500">Noch keine Positionen.</div> : (
                   <ul className="divide-y">
                     {[...s.items].reverse().map((it) => (

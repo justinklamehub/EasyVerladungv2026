@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { pool, type PoolClient } from "@workspace/db";
 import { editCompletedSession, deleteCompletedSession } from "./edit";
-import { ensureWvvnTables, sessionDetail } from "./model";
-import { reportWindow, prepareReport } from "./reports";
+import { buildCsv, ensureWvvnTables, sessionDetail } from "./model";
+import { reportWindow, prepareReport, remarkText } from "./reports";
 import { UpdateWvvnSessionBody } from "@workspace/api-zod";
 
 after(async () => { await pool.end(); });
@@ -161,4 +161,14 @@ test("deletion blocks unresolved reports and requires acknowledgement for sent s
     await deleteCompletedSession(c, s.id, body, tag);
     assert.equal((await c.query("SELECT csv FROM wvvn_reports WHERE id=$1", [r.id])).rows[0].csv, "immutable CSV");
   } finally { await c.query("ROLLBACK"); c.release(); }
+});
+
+test("list remark appears in the CSV and mail text; different remarks are not merged", () => {
+  const row = { article_number: "T", article_name: "Test", pieces: 2, netto: false, kware: true };
+  const csv = buildCsv([{ ...row, remark: "Rampe 3; eilig" }, { ...row, remark: "Rampe 3; eilig" }, { ...row, remark: "=1+1" }]);
+  assert.ok(csv.includes("Menge;Charge;Bemerkung"));
+  assert.ok(csv.includes('T;Test;Nein;Ja;4;ALLE;"Rampe 3; eilig"'));
+  assert.ok(csv.includes("T;Test;Nein;Ja;2;ALLE;'=1+1"));
+  assert.equal(remarkText([]), "");
+  assert.ok(remarkText([{ id: 5, remark: "Rampe 3" }]).includes("Liste #5: Rampe 3"));
 });
