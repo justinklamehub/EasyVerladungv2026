@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  getGetWvvnScannerStateQueryKey, lookupWvvnArticle, useAddWvvnItem, useCreateWvvnSession, useDeleteWvvnItem, useFinalizeWvvnSession,
+  getGetWvvnScannerStateQueryKey, getWvvnScannerState, lookupWvvnArticle, useAddWvvnItem, useCreateWvvnSession, useDeleteWvvnItem, useFinalizeWvvnSession,
   type WvvnLookup, type WvvnMode, type WvvnScannerState, type WvvnSession,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -63,10 +63,19 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
     if (current) { observedContext.current = ctx.id; return; }
     // A cache mutation and the parent's query render need not commit together.
     // Absence only proves removal after this context was actually observed.
-    if (observedContext.current === ctx.id && !busy && !create.isPending) {
+    if (observedContext.current !== ctx.id || busy || create.isPending) return;
+    // The shown data may be outdated: ask the server before leaving the list.
+    let cancelled = false;
+    void getWvvnScannerState({ cache: "no-store" }).then((fresh) => {
+      if (cancelled) return;
+      if (fresh.sessions.some((s) => s.id === ctx.id && s.status === "open")) {
+        qc.setQueryData(getGetWvvnScannerStateQueryKey(), fresh);
+        return;
+      }
       setCtx(null); setPending(null); setError("Die aktive Liste ist nicht mehr offen. Bitte neuen Vorgang wählen.");
-    }
-  }, [ctx, current, busy, create.isPending]);
+    }).catch(() => { /* offline: keep the list; the next refresh checks again */ });
+    return () => { cancelled = true; };
+  }, [ctx, current, busy, create.isPending, state, qc]);
 
   const resetSelection = () => { setCtx(null); setPending(null); setQty(""); setCode(""); setSelMode(null); setSelCat(null); setSelNetto(false); setSelDefect(false); setRemark(""); setError(""); };
 

@@ -50,3 +50,9 @@ Vor Beginn einer Liste gibt es ein Bemerkungsfeld; die Bemerkung muss in der Ber
 **Why:** Ausdrückliche Anforderung des Nutzers.
 
 **How to apply:** Bei neuen Ausgaben oder Berichtsformaten die Bemerkung mitführen und Listen mit unterschiedlicher Bemerkung nicht zusammenfassen.
+
+Live-Daten des Moduls dürfen nicht zwischengespeichert werden, und eine fehlende aktive Liste gilt erst nach frischer Serverabfrage als geschlossen.
+
+**Why:** Der Nutzer sah auf seiner Installation nicht aktualisierte Listen und „nicht mehr offen“ trotz offener Liste; in der Entwicklung nicht reproduzierbar, ein alter Zwischenstand ist die unbestätigte Vermutung.
+
+**How to apply:** Bei erneutem Auftreten zuerst Antwort-Header und Proxy des eigenen Servers prüfen.

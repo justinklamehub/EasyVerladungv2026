@@ -11,7 +11,7 @@ import { Articles, Audit, Devices, ImportPanel, Reports, SettingsPanel } from ".
 import { ScanWorkspace } from "./scanner-core";
 
 function Scan({ canDelete, canFinish }: { canDelete: boolean; canFinish: boolean }) {
-  const q = useGetWvvnScannerState({ query: { queryKey: getGetWvvnScannerStateQueryKey(), refetchInterval: 30_000 } });
+  const q = useGetWvvnScannerState({ request: { cache: "no-store" }, query: { queryKey: getGetWvvnScannerStateQueryKey(), refetchInterval: 30_000 } });
   if (q.isLoading) return <Skeleton className="h-48" />;
   if (q.isError || !q.data) return <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 flex justify-between gap-3"><span>{errMsg(q.error)}</span><Button size="sm" variant="outline" onClick={() => q.refetch()}>Erneut versuchen</Button></div>;
   if (!q.data.unlocked) return <div className="rounded-lg border bg-white p-6 text-sm text-slate-600">Erfassung nicht freigegeben.</div>;

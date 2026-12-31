@@ -15,6 +15,8 @@ import { checkData, records } from "../lib/einlagerung/model";
 import { editCompletedSession, deleteCompletedSession } from "../lib/wvvn/edit";
 
 const router = Router();
+// Live lists: neither browser nor reverse proxy may answer with an older copy.
+router.use("/wvvn", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 const actor = (req: Request) => req.session.username || "COMET";
 function handler(fn: (req: Request, res: Response) => Promise<void>) {
   return async (req: Request, res: Response) => {

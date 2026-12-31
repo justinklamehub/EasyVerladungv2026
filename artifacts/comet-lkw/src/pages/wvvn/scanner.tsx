@@ -13,7 +13,7 @@ import { ScanWorkspace } from "./scanner-core";
 export default function WvvnScannerPage() {
   const { has } = useWvvnAccess();
   const qc = useQueryClient();
-  const q = useGetWvvnScannerState({ query: { queryKey: getGetWvvnScannerStateQueryKey(), refetchInterval: 30_000, refetchOnWindowFocus: true } });
+  const q = useGetWvvnScannerState({ request: { cache: "no-store" }, query: { queryKey: getGetWvvnScannerStateQueryKey(), refetchInterval: 30_000, refetchOnWindowFocus: true } });
   const unlock = useUnlockWvvnScanner();
   const lock = useLockWvvnScanner();
   const [label, setLabel] = useState("");
