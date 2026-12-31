@@ -39,8 +39,6 @@ export async function ensureWvvnTables() {
       legacy_id INTEGER UNIQUE, legacy_data JSONB NOT NULL DEFAULT '{}', report_id INTEGER REFERENCES wvvn_reports(id),
       CHECK ((status='open' AND finished_at IS NULL) OR (status='done' AND finished_at IS NOT NULL))
     );
-    CREATE UNIQUE INDEX IF NOT EXISTS wvvn_open_owner ON wvvn_sessions(owner_key,mode,netto,kware)
-      WHERE status='open' AND legacy_id IS NULL;
     CREATE INDEX IF NOT EXISTS wvvn_session_dates ON wvvn_sessions(created_at DESC);
     CREATE TABLE IF NOT EXISTS wvvn_items (
       id SERIAL PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES wvvn_sessions(id),
@@ -62,6 +60,11 @@ export async function ensureWvvnTables() {
     ALTER TABLE wvvn_sessions ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE wvvn_sessions ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
     ALTER TABLE wvvn_sessions ADD COLUMN IF NOT EXISTS remark TEXT NOT NULL DEFAULT '';
+    ALTER TABLE wvvn_sessions ADD COLUMN IF NOT EXISTS defect BOOLEAN NOT NULL DEFAULT false;
+    -- One open list per device and combination, including "Defekte Ware".
+    DROP INDEX IF EXISTS wvvn_open_owner;
+    CREATE UNIQUE INDEX IF NOT EXISTS wvvn_open_owner_defect ON wvvn_sessions(owner_key,mode,netto,kware,defect)
+      WHERE status='open' AND legacy_id IS NULL;
     ALTER TABLE wvvn_items ADD COLUMN IF NOT EXISTS input_method TEXT NOT NULL DEFAULT 'manual';
     ALTER TABLE wvvn_reports ADD COLUMN IF NOT EXISTS automatic_day TEXT;
     CREATE UNIQUE INDEX IF NOT EXISTS wvvn_automatic_day ON wvvn_reports(mode,automatic_day) WHERE automatic_day IS NOT NULL;
@@ -134,7 +137,7 @@ export const item = (r: Row): WvvnItem => ({
   unit: r.unit, quantity: Number(r.quantity), veFactor: Number(r.ve_factor), pieces: Number(r.pieces), createdAt: iso(r.created_at),
 });
 export const session = (r: Row, items: WvvnItem[] = []): WvvnSession => ({
-  id: r.id, mode: r.mode, netto: r.netto, kware: r.kware, status: r.status, actor: r.actor,
+  id: r.id, mode: r.mode, netto: r.netto, kware: r.kware, defect: !!r.defect, status: r.status, actor: r.actor,
   createdAt: iso(r.created_at), finishedAt: r.finished_at ? iso(r.finished_at) : null,
   itemCount: Number(r.item_count ?? items.length), pieces: Number(r.pieces ?? items.reduce((n, i) => n + i.pieces, 0)),
   legacy: r.legacy_id != null, remark: r.remark ?? "", revision: Number(r.revision ?? 0), reported: r.report_id != null, items,
@@ -161,14 +164,14 @@ export function csvCell(value: unknown) {
 export function buildCsv(rows: Row[]) {
   const groups = new Map<string, Row>();
   for (const r of rows) {
-    const key = JSON.stringify([r.article_number, r.article_name, r.netto, r.kware, r.remark ?? ""]);
+    const key = JSON.stringify([r.article_number, r.article_name, r.netto, r.kware, r.remark ?? "", !!r.defect]);
     const group = groups.get(key) ?? { ...r, milli: 0 };
     group.milli += Math.round(Number(r.pieces) * 1000);
     groups.set(key, group);
   }
-  const lines: unknown[][] = [["Artikelnummer", "Artikelname", "Netto", "K-Ware", "Menge", "Charge", "Bemerkung"]];
+  const lines: unknown[][] = [["Artikelnummer", "Artikelname", "Netto", "K-Ware", "Menge", "Charge", "Bemerkung", "Defekte Ware"]];
   for (const r of [...groups.values()].sort((a, b) => String(a.article_number).localeCompare(String(b.article_number)))) {
-    lines.push([r.article_number, r.article_name, r.netto ? "Ja" : "Nein", r.kware ? "Ja" : "Nein", String(r.milli / 1000).replace(".", ","), "ALLE", r.remark ?? ""]);
+    lines.push([r.article_number, r.article_name, r.netto ? "Ja" : "Nein", r.kware ? "Ja" : "Nein", String(r.milli / 1000).replace(".", ","), "ALLE", r.remark ?? "", r.defect ? "Ja" : "Nein"]);
   }
   return "\uFEFF" + lines.map((line) => line.map(csvCell).join(";")).join("\r\n") + "\r\n";
 }

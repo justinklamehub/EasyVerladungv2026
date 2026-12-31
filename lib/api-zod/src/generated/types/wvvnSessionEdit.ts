@@ -12,6 +12,7 @@ export interface WvvnSessionEdit {
   /** @minimum 0 */
   revision: number;
   mode: WvvnMode;
+  defect?: boolean;
   netto: boolean;
   kware: boolean;
   /**

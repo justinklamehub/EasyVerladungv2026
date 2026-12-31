@@ -15,6 +15,7 @@ export function SessionEditor({ articles, session: s, onClose, onDone }: { artic
   const [mode, setMode] = useState<WvvnMode>(s.mode);
   const [kware, setKware] = useState(s.kware);
   const [netto, setNetto] = useState(s.netto);
+  const [defect, setDefect] = useState(s.defect);
   const [reason, setReason] = useState("");
   const [ack, setAck] = useState(false);
   const [nCode, setNCode] = useState("");
@@ -52,7 +53,7 @@ export function SessionEditor({ articles, session: s, onClose, onDone }: { artic
     if (rs.length < 3) { setErr("Begründung (mind. 3 Zeichen) erforderlich."); return; }
     if (s.reported && !ack) { setErr("Bitte die Berichts-Warnung bestätigen."); return; }
     setErr("");
-    m.mutate({ id: s.id, data: { revision: baseRevision, mode, netto, kware, reason: rs, acknowledgeReported: ack, items } }, { onSuccess: () => { inv(); onDone(); }, onError: (e) => setErr(errMsg(e)) });
+    m.mutate({ id: s.id, data: { revision: baseRevision, mode, netto, defect, kware, reason: rs, acknowledgeReported: ack, items } }, { onSuccess: () => { inv(); onDone(); }, onError: (e) => setErr(errMsg(e)) });
   };
   return (
     <Dialog open onOpenChange={(o) => !o && !m.isPending && onClose()}><DialogContent className="w-[calc(100%-2rem)] max-w-3xl max-h-[90vh] overflow-y-auto overflow-x-hidden">
@@ -67,6 +68,7 @@ export function SessionEditor({ articles, session: s, onClose, onDone }: { artic
         <div><Label>Modus</Label><select className={sel} value={mode} onChange={(e) => setMode(e.target.value as WvvnMode)} data-testid="edit-mode">{MODES.map((x) => <option key={x} value={x}>{MODE_LABEL[x]}</option>)}</select></div>
         <div><Label>Kategorie</Label><select className={sel} value={kware ? "k" : "r"} onChange={(e) => setKware(e.target.value === "k")} data-testid="edit-category"><option value="k">K-Ware</option><option value="r">Retoure</option></select></div>
         <label className="flex items-end gap-2 text-sm pb-2"><Switch checked={netto} onCheckedChange={setNetto} />Netto-Kunde</label>
+        <label className="flex items-end gap-2 text-sm pb-2"><Switch checked={defect} onCheckedChange={setDefect} data-testid="edit-defect" />Defekte Ware</label>
       </div>
       <div className="divide-y rounded-md border">{rows.map((r) => (
         <div key={r.key} className="flex flex-wrap items-center gap-2 p-2 text-sm" data-testid={`edit-row-${r.key}`}>

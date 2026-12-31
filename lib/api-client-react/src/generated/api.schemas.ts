@@ -35,6 +35,7 @@ export interface WvvnSessionInput {
   mode: WvvnMode;
   netto: boolean;
   kware: boolean;
+  defect?: boolean;
   /** @maxLength 1000 */
   remark?: string;
 }
@@ -95,6 +96,7 @@ export const WvvnSessionStatus = {
 } as const;
 
 export interface WvvnSession {
+  defect: boolean;
   remark: string;
   revision: number;
   reported: boolean;
@@ -142,6 +144,7 @@ export interface WvvnSessionEdit {
   /** @minimum 0 */
   revision: number;
   mode: WvvnMode;
+  defect?: boolean;
   netto: boolean;
   kware: boolean;
   /**

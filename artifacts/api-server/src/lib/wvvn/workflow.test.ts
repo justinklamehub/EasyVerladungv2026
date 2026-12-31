@@ -166,9 +166,10 @@ test("deletion blocks unresolved reports and requires acknowledgement for sent s
 test("list remark appears in the CSV and mail text; different remarks are not merged", () => {
   const row = { article_number: "T", article_name: "Test", pieces: 2, netto: false, kware: true };
   const csv = buildCsv([{ ...row, remark: "Rampe 3; eilig" }, { ...row, remark: "Rampe 3; eilig" }, { ...row, remark: "=1+1" }]);
-  assert.ok(csv.includes("Menge;Charge;Bemerkung"));
-  assert.ok(csv.includes('T;Test;Nein;Ja;4;ALLE;"Rampe 3; eilig"'));
+  assert.ok(csv.includes("Menge;Charge;Bemerkung;Defekte Ware"));
+  assert.ok(csv.includes('T;Test;Nein;Ja;4;ALLE;"Rampe 3; eilig";Nein'));
   assert.ok(csv.includes("T;Test;Nein;Ja;2;ALLE;'=1+1"));
+  assert.ok(buildCsv([row, { ...row, defect: true }]).includes("T;Test;Nein;Ja;2;ALLE;;Ja"));
   assert.equal(remarkText([]), "");
   assert.ok(remarkText([{ id: 5, remark: "Rampe 3" }]).includes("Liste #5: Rampe 3"));
 });

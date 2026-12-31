@@ -32,7 +32,7 @@ export async function prepareReport(c: PoolClient, mode: string, now: Date, manu
     AND ($2::text IS NULL OR finished_at < ($2::date::timestamp AT TIME ZONE 'Europe/Berlin')) ORDER BY id`, [mode, cutoffDate]);
   if (!closed.rowCount) return null;
   const ids = closed.rows.map((row) => row.id);
-  const rows = await c.query(`SELECT i.*,s.netto,s.kware,s.remark FROM wvvn_items i JOIN wvvn_sessions s ON s.id=i.session_id
+  const rows = await c.query(`SELECT i.*,s.netto,s.kware,s.remark,s.defect FROM wvvn_items i JOIN wvvn_sessions s ON s.id=i.session_id
     WHERE s.id=ANY($1::integer[]) AND i.deleted_at IS NULL ORDER BY i.id`, [ids]);
   const runningNo = Number((await c.query("SELECT COALESCE(MAX(running_no),0)+1 AS n FROM wvvn_reports WHERE mode=$1", [mode])).rows[0].n);
   const r = await c.query(`INSERT INTO wvvn_reports(mode,report_date,running_no,status,csv,automatic_day)

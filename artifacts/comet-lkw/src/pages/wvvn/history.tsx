@@ -32,11 +32,11 @@ export function History({ sessions, articles, truncated, from, to, setFrom, setT
       ) : (
         <div className="rounded-lg border bg-white overflow-x-auto">
           <table className="w-full text-sm"><thead className="bg-slate-50 text-xs text-slate-500"><tr>
-            {["Nr.", "Modus", "Netto", "Kategorie", "Status", "Erfasst von", "Erstellt", "Abgeschlossen", "Pos.", "Stück", "Aktionen"].map((h) => <th key={h} className="text-left px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+            {["Nr.", "Modus", "Netto", "Defekt", "Kategorie", "Status", "Erfasst von", "Erstellt", "Abgeschlossen", "Pos.", "Stück", "Aktionen"].map((h) => <th key={h} className="text-left px-3 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>{shown.map((s) => (
               <tr key={s.id} className="border-t hover:bg-slate-50 cursor-pointer" onClick={() => setOpen({ id: s.id, action: "view" })} data-testid={`row-session-${s.id}`}>
                 <td className="px-3 py-2">#{s.id}{s.legacy ? " (Archiv)" : ""}</td><td className="px-3 py-2">{MODE_LABEL[s.mode]}</td>
-                <td className="px-3 py-2">{s.netto ? "Ja" : "Nein"}</td><td className="px-3 py-2">{catLabel(s.kware)}</td>
+                <td className="px-3 py-2">{s.netto ? "Ja" : "Nein"}</td><td className="px-3 py-2">{s.defect ? "Ja" : "Nein"}</td><td className="px-3 py-2">{catLabel(s.kware)}</td>
                 <td className="px-3 py-2">{s.status === "open" ? "Offen" : "Abgeschlossen"}</td><td className="px-3 py-2">{s.actor}</td>
                 <td className="px-3 py-2">{fmtDateTime(s.createdAt)}</td><td className="px-3 py-2">{fmtDateTime(s.finishedAt)}</td>
                 <td className="px-3 py-2">{s.itemCount}</td><td className="px-3 py-2 font-medium">{fmtNum(s.pieces)}</td>
@@ -67,7 +67,7 @@ function Detail({ articles, id, initialAction, canExport, canEdit, canRemove, on
         {q.isError && <div className="text-sm text-red-700">Fehler: {errMsg(q.error)} <Button size="sm" variant="outline" onClick={() => q.refetch()}>Erneut versuchen</Button></div>}
         {s && (
           <div className="space-y-3 text-sm">
-            <p>{MODE_LABEL[s.mode]} · Netto: {s.netto ? "Ja" : "Nein"} · Kategorie: {catLabel(s.kware)} · {s.status === "open" ? "Offen" : "Abgeschlossen"} · {s.actor} · {fmtNum(s.pieces)} Stück{s.legacy ? " · Archiv" : ""}</p>
+            <p>{MODE_LABEL[s.mode]} · Netto: {s.netto ? "Ja" : "Nein"} · Defekte Ware: {s.defect ? "Ja" : "Nein"} · Kategorie: {catLabel(s.kware)} · {s.status === "open" ? "Offen" : "Abgeschlossen"} · {s.actor} · {fmtNum(s.pieces)} Stück{s.legacy ? " · Archiv" : ""}</p>
             {s.remark && <p className="whitespace-pre-wrap break-words">Bemerkung: {s.remark}</p>}
             {canExport && <Button size="sm" variant="outline" data-testid="button-export-session" onClick={() => { setErr(""); downloadCsv(`sessions/${id}/csv`, `wvvn-liste-${id}.csv`).catch((e) => setErr(errMsg(e))); }}>CSV exportieren</Button>}
             <div className="flex flex-wrap gap-2">

@@ -2186,6 +2186,7 @@ components:
         mode: { $ref: "#/components/schemas/WvvnMode" }
         netto: { type: boolean }
         kware: { type: boolean }
+        defect: { type: boolean }
         remark: { type: string, maxLength: 1000 }
     WvvnItemInput:
       type: object
@@ -2210,8 +2211,9 @@ components:
         createdAt: { type: string }
     WvvnSession:
       type: object
-      required: [id, mode, netto, kware, status, actor, createdAt, finishedAt, itemCount, pieces, legacy, items, revision, reported, remark]
+      required: [id, mode, netto, kware, status, actor, createdAt, finishedAt, itemCount, pieces, legacy, items, revision, reported, remark, defect]
       properties:
+        defect: { type: boolean }
         remark: { type: string }
         revision: { type: integer }
         reported: { type: boolean }
@@ -2240,6 +2242,7 @@ components:
       properties:
         revision: { type: integer, minimum: 0 }
         mode: { $ref: "#/components/schemas/WvvnMode" }
+        defect: { type: boolean }
         netto: { type: boolean }
         kware: { type: boolean }
         reason: { type: string, minLength: 3, maxLength: 1000 }

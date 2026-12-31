@@ -13,7 +13,7 @@ import { emptyBurst, isScannerBurst, trackInput, SCAN_IDLE_MS } from "./scan-inp
 import { MODES, MODE_LABEL, catLabel, errMsg, fmtDateTime, fmtNum, parseQty } from "./lib";
 
 type Method = "scan" | "manual";
-type Ctx = { id: number; mode: WvvnMode; kware: boolean; netto: boolean };
+type Ctx = { id: number; mode: WvvnMode; kware: boolean; netto: boolean; defect: boolean };
 const newest = <T extends { id: number }>(a: T[]) => a.reduce<T | undefined>((m, x) => (!m || x.id > m.id ? x : m), undefined);
 
 /** Erfassungsansicht – wird in App-Seite und Standalone-Scanner verwendet. */
@@ -22,6 +22,7 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
   const [selMode, setSelMode] = useState<WvvnMode | null>(null);
   const [selCat, setSelCat] = useState<"kware" | "retoure" | null>(null);
   const [selNetto, setSelNetto] = useState(false);
+  const [selDefect, setSelDefect] = useState(false);
   const [remark, setRemark] = useState("");
   const [ctx, setCtx] = useState<Ctx | null>(null);
   const [inputKind, setInputKind] = useState<Method | "auto">("auto");
@@ -67,24 +68,24 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
     }
   }, [ctx, current, busy, create.isPending]);
 
-  const resetSelection = () => { setCtx(null); setPending(null); setQty(""); setCode(""); setSelMode(null); setSelCat(null); setSelNetto(false); setRemark(""); setError(""); };
+  const resetSelection = () => { setCtx(null); setPending(null); setQty(""); setCode(""); setSelMode(null); setSelCat(null); setSelNetto(false); setSelDefect(false); setRemark(""); setError(""); };
 
   const start = async () => {
     if (lock.current || !selMode || !selCat) return;
     lock.current = true; setBusy(true); setError(""); setInfo("");
     try {
       const kware = selCat === "kware";
-      const s = await create.mutateAsync({ data: { mode: selMode, netto: selNetto, kware, remark: remark.trim() } });
+      const s = await create.mutateAsync({ data: { mode: selMode, netto: selNetto, defect: selDefect, kware, remark: remark.trim() } });
       await patch(s);
       setRemark("");
-      setCtx({ id: s.id, mode: s.mode, kware: s.kware, netto: s.netto });
+      setCtx({ id: s.id, mode: s.mode, kware: s.kware, netto: s.netto, defect: s.defect });
       refresh();
     } catch (e) { setError(errMsg(e)); } finally { lock.current = false; setBusy(false); }
   };
   const resume = (s: WvvnSession) => {
     if (busy) return;
     setPending(null); setQty(""); setCode(""); setError(""); setInfo("");
-    setCtx({ id: s.id, mode: s.mode, kware: s.kware, netto: s.netto });
+    setCtx({ id: s.id, mode: s.mode, kware: s.kware, netto: s.netto, defect: s.defect });
   };
   const switchContext = () => {
     if (busy) return;
@@ -169,7 +170,7 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
     } catch (e) { setError(errMsg(e)); } finally { lock.current = false; setBusy(false); }
   };
 
-  const tag = (s: { mode: WvvnMode; kware: boolean; netto: boolean }) => `${MODE_LABEL[s.mode]} · ${catLabel(s.kware)}${s.netto ? " · Netto" : ""}`;
+  const tag = (s: { mode: WvvnMode; kware: boolean; netto: boolean; defect: boolean }) => `${MODE_LABEL[s.mode]} · ${catLabel(s.kware)}${s.netto ? " · Netto" : ""}${s.defect ? " · Defekte Ware" : ""}`;
 
   return (
     <div className="space-y-4">
@@ -190,6 +191,7 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm"><Switch disabled={busy} checked={selNetto} onCheckedChange={setSelNetto} data-testid="switch-netto" />Netto-Kunde (Kennzeichen, kein Preis)</label>
+          <label className="flex items-center gap-2 text-sm"><Switch disabled={busy} checked={selDefect} onCheckedChange={setSelDefect} data-testid="switch-defect" />Defekte Ware</label>
           <div>
             <Label htmlFor="wvvn-remark">Bemerkung (optional)</Label>
             <Textarea id="wvvn-remark" value={remark} maxLength={1000} rows={2} disabled={busy} onChange={(e) => setRemark(e.target.value)} data-testid="input-remark" />
@@ -275,7 +277,7 @@ export function ScanWorkspace({ state, canDelete, canFinish, canScan }: { state:
             {list.map((s) => (
               <div key={s.id} className={`rounded-lg border bg-white ${s.id === ctx?.id ? "ring-2 ring-slate-800" : ""}`} data-testid={`card-list-${s.id}`}>
                 <div className="flex flex-wrap items-center gap-2 p-3 border-b">
-                  <span className="font-medium text-sm">Liste #{s.id} · {catLabel(s.kware)}{s.netto ? " · Netto" : ""}</span>
+                  <span className="font-medium text-sm">Liste #{s.id} · {catLabel(s.kware)}{s.netto ? " · Netto" : ""}{s.defect ? " · Defekte Ware" : ""}</span>
                   <span className="text-xs text-slate-500">seit {fmtDateTime(s.createdAt)} · {s.itemCount} Pos. · {fmtNum(s.pieces)} Stk</span>
                   <div className="ml-auto flex gap-2">
                     {canScan && s.id !== ctx?.id && <Button size="sm" variant="outline" disabled={busy || !!pending} onClick={() => { if (!ctx || window.confirm(`Zu Liste #${s.id} wechseln?`)) resume(s); }} data-testid={`button-select-list-${s.id}`}>Fortsetzen</Button>}

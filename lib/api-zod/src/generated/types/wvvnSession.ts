@@ -10,6 +10,7 @@ import type { WvvnMode } from './wvvnMode';
 import type { WvvnSessionStatus } from './wvvnSessionStatus';
 
 export interface WvvnSession {
+  defect: boolean;
   remark: string;
   revision: number;
   reported: boolean;

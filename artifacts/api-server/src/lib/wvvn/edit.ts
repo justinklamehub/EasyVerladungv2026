@@ -50,8 +50,8 @@ export async function editCompletedSession(c: PoolClient, sessionId: number, bod
   }
   const removed = before.items.filter((i) => !retained.has(i.id)).map((i) => i.id);
   if (removed.length) await c.query("UPDATE wvvn_items SET deleted_at=now() WHERE id=ANY($1::integer[])", [removed]);
-  await c.query("UPDATE wvvn_sessions SET mode=$1,netto=$2,kware=$3,revision=revision+1 WHERE id=$4",
-    [body.mode, body.netto, body.kware, sessionId]);
+  await c.query("UPDATE wvvn_sessions SET mode=$1,netto=$2,kware=$3,defect=COALESCE($5,defect),revision=revision+1 WHERE id=$4",
+    [body.mode, body.netto, body.kware, sessionId, body.defect ?? null]);
   const after = await sessionDetail(c, sessionId);
   await c.query(`INSERT INTO wvvn_revisions(session_id,revision,actor,reason,before_data,after_data) VALUES($1,$2,$3,$4,$5,$6)`,
     [sessionId, after.revision, actor, body.reason.trim(), JSON.stringify(before), JSON.stringify(after)]);
